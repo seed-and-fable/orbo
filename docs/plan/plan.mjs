@@ -16,21 +16,22 @@ const SHARED = ['docs/spec.md', 'docs/plan/'];
 
 const cells = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 const plain = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').replaceAll('\\|', '|').replace(/\s+/g, ' ').trim();
-const paths = (s = '') => [...s.matchAll(/`([\w.\-/<>]+)`/g)].map((m) => m[1]).filter((p) => /[./]/.test(p));
+// What stands in brackets explains the change, and a file name in there is no path.
+const unbracket = (s) => { const t = s.replace(/\([^()]*\)/g, ''); return t === s ? s : unbracket(t); };
+const paths = (s = '') => [...unbracket(s).matchAll(/`([\w.\-/<>]+)`/g)].map((m) => m[1]).filter((p) => /[./]/.test(p));
 
-export function load(files = fs.readdirSync(here).filter((f) => /^step-.*\.md$/.test(f)).sort()) {
-  const tasks = [];
-  for (const file of files) {
-    for (const block of read(file).split(/^(?=## T\d)/m).slice(1)) {
-      const [, id, title] = /^## (T\d+) (.+)/.exec(block) || [null, block.split('\n')[0], ''];
-      const row = Object.fromEntries(block.split('\n').filter((l) => l.startsWith('| ')).map(cells).filter((c) => FIELDS.includes(c[0])).map((c) => [c[0], c[1]]).reverse());
-      const parts = block.split(/^### /m).slice(1).map((p) => p.split('\n')[0].trim());
-      tasks.push({ id, title, file, row, parts, text: block.trim(), needs: [...(row.Needs || '').matchAll(/T\d+/g)].map((m) => m[0]), owns: paths(row.Owns), edits: paths(row.Edits), spec: (row.Spec || '').split(';').map(plain).filter(Boolean) });
-    }
-  }
-  return tasks;
+export function parse(text, file) {
+  return text.split(/^(?=## T\d)/m).filter((block) => /^## T\d/.test(block)).map((block) => {
+    const [, id, title] = /^## (T\d+) (.+)/.exec(block) || [null, block.split('\n')[0], ''];
+    // A field counts once, so a table further down in the task can't replace it.
+    const row = Object.fromEntries(block.split('\n').filter((l) => l.startsWith('| ')).map(cells).filter((c) => FIELDS.includes(c[0])).map((c) => [c[0], c[1]]).reverse());
+    const parts = block.split(/^### /m).slice(1).map((p) => p.split('\n')[0].trim());
+    return { id, title, file, row, parts, text: block.trim(), needs: [...(row.Needs || '').matchAll(/T\d+/g)].map((m) => m[0]), owns: paths(row.Owns), edits: paths(row.Edits), spec: (row.Spec || '').split(';').map(plain).filter(Boolean) };
+  });
 }
+export const load = () => fs.readdirSync(here).filter((f) => /^step-.*\.md$/.test(f)).sort().flatMap((f) => parse(read(f), f));
 
+const exists = (p) => fs.existsSync(path.join(here, '..', '..', p));
 const touches = (a, b) => a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b));
 
 // Every heading, table row and numbered item in the spec that the plan has to cover.
@@ -54,7 +55,7 @@ export function coverage(text = read('coverage.md')) {
   return new Map(text.split('\n').filter((l) => l.startsWith('| ')).map(cells).filter((c) => c.length === 2 && !/^(-+|Part of the spec)$/.test(c[0])).map(([k, v]) => [plain(k), v]));
 }
 
-export function problems(tasks = load()) {
+export function problems(tasks = load(), items = specItems(), covered = coverage(), there = exists) {
   const out = [], byId = new Map();
   for (const t of tasks) {
     const bad = (m) => out.push(`${t.file} ${t.id}: ${m}`);
@@ -65,7 +66,7 @@ export function problems(tasks = load()) {
     for (const p of PARTS) if (!t.parts.includes(p)) bad(`has no "${p}" part`);
     if (!/^- \[[ x]\] /m.test(t.text.split('### Done when')[1] || '')) bad('"Done when" has no boxes to tick');
   }
-  const headings = new Set(specItems().filter((i) => !i.includes(' > ')));
+  const headings = new Set(items.filter((i) => !i.includes(' > ')));
   for (const t of tasks) {
     for (const n of t.needs) if (!byId.has(n)) out.push(`${t.file} ${t.id}: needs ${n}, which does not exist`);
     for (const s of t.spec) if (!headings.has(s)) out.push(`${t.file} ${t.id}: the spec has no section "${s}"`);
@@ -81,6 +82,11 @@ export function problems(tasks = load()) {
   };
   for (const t of tasks) all(t.id);
   const shared = (p) => SHARED.some((s) => touches(s, p));
+  // A task can only edit what is there: in the repository today, or made by a task that it waits for.
+  for (const t of tasks) {
+    const made = [...before.get(t.id)].filter((n) => byId.has(n)).flatMap((n) => [...byId.get(n).owns, ...byId.get(n).edits]);
+    for (const p of t.edits) if (!shared(p) && !there(p) && !made.some((m) => touches(m, p))) out.push(`${t.file} ${t.id}: edits ${p}, which no task before it makes`);
+  }
   tasks.forEach((a, i) => tasks.slice(i + 1).forEach((b) => {
     for (const p of a.owns) for (const q of b.owns) if (touches(p, q)) out.push(`${a.id} and ${b.id} both own ${p.length > q.length ? p : q}`);
     if (before.get(a.id).has(b.id) || before.get(b.id).has(a.id)) return;
@@ -88,10 +94,9 @@ export function problems(tasks = load()) {
       if (touches(p, q) && !shared(p) && !(a.owns.includes(p) && b.owns.includes(q))) out.push(`${a.id} and ${b.id} could run together, and both change ${p.length > q.length ? p : q}`);
     }
   }));
-  const covered = coverage(), items = new Set(specItems());
   for (const i of items) if (!covered.has(i)) out.push(`coverage.md has no line for "${i}"`);
   for (const [k, v] of covered) {
-    if (!items.has(k)) out.push(`coverage.md lists "${k}", which is not in the spec`);
+    if (!items.includes(k)) out.push(`coverage.md lists "${k}", which is not in the spec`);
     for (const m of v.matchAll(/T\d+/g)) if (!byId.has(m[0])) out.push(`coverage.md: "${k}" names ${m[0]}, which does not exist`);
     if (!v) out.push(`coverage.md: "${k}" has no task or reason`);
   }

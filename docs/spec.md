@@ -32,9 +32,9 @@ A Hytale mod is a server-side Java plugin, an asset pack, or both in one jar. Th
 | Reading engine code | [Update 8](https://hytale.com/news/2026/12/update-8-patch-notes) added a sources jar beside the server jar | Leaves it unread until its terms are clear, and never decompiles |
 | Asset reference | [Official field-by-field reference](https://docs.hytale.com/assets/), generated from the server | Generates the same schemas locally for linting |
 | Custom screens | `.ui` pages work; the server-side Noesis API is [still in progress](https://hytale.com/news/2026/12/update-8-patch-notes) | Puts every screen behind the mod’s own interface |
-| World generation | Generator V2 is the target; [V1 JSON no longer loads](https://hytale.com/news/2026/12/update-8-patch-notes) | Writes V2 assets only |
+| World generation | Generator V2 is the target; [legacy V1 JSON no longer loads](https://hytale.com/news/2026/12/update-8-patch-notes) | Writes V2 assets only |
 | Visual scripting | [Design stage](https://github.com/HytaleModding/site/blob/main/content/townhalls/2026-09-25.mdx), no release date | Not a dependency |
-| Networking | Netty transport is [due for removal in 0.9.0](https://hytale.com/news/2026/12/update-8-patch-notes) | Blocks new code that uses it |
+| Networking | Netty transport is [due for removal in 0.9.0](https://hytale.com/news/2026/12/update-8-patch-notes) | Reports code that uses the transport classes. `ByteBuf` stays |
 | Mod listing | The in-game browser installs only CurseForge files [tagged with the matching game version](https://hytale.com/news/2026/12/update-8-patch-notes) | Checks the tag before release |
 
 Four limits to design around, from the developers’ [May 2026 Q&A](https://github.com/HytaleModding/site/blob/main/content/docs/en/qnas-and-townhalls/qna-26-05-2026.mdx):
@@ -252,7 +252,7 @@ Twenty skills cover the work. Claude can load 15 by itself; the other five run o
 - Record what Claude can’t find by looking: traps, ordering, silent failures and house decisions. Leave signatures to `orbo api`.
 - Open every skill with `Verified on 0.8.3` and a date. `orbo context` warns at session start when a stamp is older than the mod’s engine.
 - When a session proves a new trap, add it to the skill in the same change, with the evidence.
-- Use `paths:` on `models`, `textures`, `animation` and `vfx` so they load only near those files.
+- Don’t use `paths:`. It loads a skill only once a matching file is being worked on, and a new model or effect has no file yet. The description does the work.
 
 ## Agents, hooks and tool servers
 
@@ -404,16 +404,17 @@ A particle effect is one `.particlesystem` file that places several `.particlesp
 | Sparks | `BlendAdd` with `BillboardVelocity` | Direction and energy |
 | Warp | `Distortion` | Heat or arcane bend. Use rarely |
 
-- The client caps each spawner at 512 live particles. Aim far lower, and set `CullDistance` on the system.
+- The client caps each spawner at 512 live particles. Aim far lower. `CullDistance` is 40 blocks unless the system sets it.
 - `Animation` keys are percentages of the particle’s life, from 0 to 100. At least one is required.
 - `LightInfluence` above 0 removes the glow from `Erosion` particles.
 - Particle collision costs more than letting particles expire.
-- Fire effects from the interaction’s `Effects` block first. Spawn them from Java only when the timing depends on game state.
+- Fire effects from the interaction’s `Effects` block first. Spawn them from Java only when the timing depends on game state. `Effects.WorldParticles` isn’t a field: the server ignores it.
+- An effect that names a model part that doesn’t exist, or a particle system that doesn’t exist when Java spawns it, fails without a word. Lint checks the first, and a person looks at every effect in the game: there is no supported preview.
 
 ### Sound
 
 - Reuse vanilla sound events before adding files. The names are grouped by material and action.
-- World sounds must be mono, because the client places them in 3D. Files are Ogg Vorbis.
+- Sounds that play in the world must be mono, because the client places them in 3D. The sounds of dragging and dropping an item must be stereo. The server refuses the wrong kind. Files are Ogg Vorbis.
 - Look up a sound’s index once and check that it exists. An unknown name fails silently.
 
 ### Routes that don’t need the desktop app
@@ -538,11 +539,11 @@ store.invoke(playerRef, new RitualCompletedEvent("Moon_Gate"));
 | `HytaleServer.SCHEDULED_EXECUTOR`, `World.scheduleAfter` | `getTaskRegistry().schedule(task, delay, unit, world)` |
 | Creature identity read from `NPCEntity` | `NPCComponent` and the entity’s own components |
 | Block interactions without a grid | Block events and interactions carry a target `ChunkGrid` |
-| `World#stopIndividualWorld()` | `stopIndividualWorldAsync()` or `Universe#removeWorld` |
+| `World#stopIndividualWorld()` without arguments | `stopIndividualWorldAsync()` or `Universe#removeWorld` |
 | `Entity.isCollidable` | `Intangible` component, plus `Targetable` if it can still be selected |
 | `Player.getWorldMapTracker()` | `PlayerRef.getWorldMapTracker()` |
 | Permission provider without `getUsersInGroup` | Must implement it |
-| Interaction chains that loop back | Rejected. A compiled path can hold 128 interactions |
+| Interaction chains that loop back | A `StackOverflowError` in the log, and the server still boots. The notes name a limit of 128 interactions in a path; a nested chain of 140 loaded without a message |
 | `getUITypeRegistry()` | Exists, but the docs mark it [do not use](https://docs.hytale.com/api/com/hypixel/hytale/server/core/plugin/PluginBase.html) |
 
 All rows except the last come from the [Update 8 notes](https://hytale.com/news/2026/12/update-8-patch-notes).
@@ -569,7 +570,7 @@ Each gate is cheaper than the next, so most mistakes die in the first two. `orbo
 | --- | --- | --- |
 | 1. Lint | `orbo lint`, using schemas generated by the pinned server | A type, reference, path case, limit or language key is wrong. An unknown key is a warning, as it is in the engine |
 | 2. Build and unit tests | Gradle and JUnit, Java 25 | Compile error, a call marked for removal, or a broken rule in `core` |
-| 3. Server boot | The real server in a clean folder | An asset fails validation or a plugin fails to start |
+| 3. Server boot | The real server in a clean folder | The log names a problem with the mod: an asset that was refused, a crash, or a mod that was never loaded. The server doesn’t mention every mistake, so lint checks what it leaves out |
 | 4. Scenarios | A test-only plugin on a real server | An entity, item or event ends up in the wrong state |
 | 5. Client check | You, with a checklist | It looks, sounds or feels wrong |
 
@@ -646,7 +647,7 @@ Each run is kept in `.orbo/runs/`, which Git ignores. A green run also updates `
 
 | Check | When it runs | What it catches |
 | --- | --- | --- |
-| `node check.mjs` in Orbo’s repository | Before every merge, and on Windows, macOS and Linux for every pull request | Broken code, a spec that no longer matches the code, secrets, Hytale files |
+| `node check.mjs` in Orbo’s repository | Before every merge. The workflow file also runs it on Windows, macOS and Linux for each pull request, wherever GitHub Actions is turned on | Broken code, a spec that no longer matches the code, secrets, Hytale files |
 | Known answers in `orbo doctor` | On every computer and every engine version | A lookup that gives wrong answers |
 | Good and bad samples | With every lint rule | A rule that never fires, or fires on valid files |
 | A canary mod with one of each kind of content | Every Orbo release and every Hytale version | A template, gate or skill that stopped working in the real game |
@@ -680,8 +681,8 @@ Extra rules once a mod exists:
 
 - **Baseline first.** `orbo gate --baseline` records what fails today. After that, only new failures block, and the list may only get shorter.
 - **Fit in.** Follow the mod’s own layout and names. Moving it to Orbo’s layout is a separate change that you ask for.
-- **Released names are promises.** Items, blocks and components are saved in players’ worlds by name. `orbo lint` compares names with the last release tag and fails when one disappears without a migration.
-- **Old worlds must open.** Keep a small world saved by each release. Gate 3 loads the last one and checks that its items, blocks and player data are still there.
+- **Released names are promises.** Items, blocks and components are saved in players’ worlds by name. When a name goes, what was saved stays in the world and can’t be used. `orbo lint` compares names with the last release tag and fails when one disappears without a migration.
+- **Old worlds must open.** Keep a small world saved by each release. Gate 3 loads the last one and checks that its items and blocks are still there. No player can join a test server, so items in chests stand in for player data.
 - **Bugs start with a failing check.** Reproduce the bug, keep the check, then fix it.
 
 ### Working as a team
@@ -698,9 +699,9 @@ The mod’s repository is the shared workspace. Everyone’s Claude reads the sa
 One person can hold every role. Working alone, `mod-reviewer` is the second pair of eyes, and you still play the build yourself.
 
 - **One branch per feature,** named after its spec. It merges when its gates pass, someone else has read it, and every acceptance box is ticked.
-- **Settings travel with the mod.** `gradle.properties` pins the Hytale and Orbo versions, and `.claude/settings.json` turns Orbo on. `orbo doctor` fails when a teammate’s versions differ.
+- **Settings travel with the mod.** `gradle.properties` pins the Hytale and Orbo versions, and `.claude/settings.json` names Orbo. Each teammate trusts the folder and installs it once with one command. `orbo doctor` fails when a teammate’s versions differ.
 - **The build server runs gates 1 and 2** on every pull request, on Windows and macOS. Gates 3 to 5 need a Hytale install, so a person runs them. The evidence file carries a fingerprint of the mod’s files, and evidence for other contents doesn’t count. Without Hytale the build server can’t check schemas or vanilla names, so gate 1 lists those as “could not check” instead of passing them.
-- **One owner per art file.** Git can’t merge a `.bbmodel` or a texture. The spec’s Assets table names who holds each one, and a git setting stops silent merges.
+- **One owner per art file.** Git can’t merge a `.bbmodel` or a texture. The spec’s Assets table names who holds each one while it is being made, `art/credits/` keeps the record, and a git setting stops silent merges.
 - **Fewer collisions.** Every asset name starts with the mod’s prefix, and language files stay sorted by key.
 - **Clean handovers.** At session start, Orbo shows the active spec, its owner, the last gate result and what is left to do.
 
@@ -738,11 +739,13 @@ a world saved by the last release.
 | 1 | `orbo doctor`, `orbo sync`, `orbo api`, `orbo asset` | A known 0.8.3 method is found, and `SCHEDULED_EXECUTOR` returns “not found” |
 | 2 | `orbo lint` and the two remaining hooks | Every rule blocks its bad sample and passes its good one, and vanilla files pass |
 | 3 | Mod template, canary mod and `orbo boot` | The empty mod boots clean, and a deliberate `setup()` crash fails the gate |
-| 4 | `engine-truth`, `java-core`, `items-and-spells`, `feature`, `playtest` | One JSON-only staff works in the game |
+| 4 | `engine-truth`, `java-core`, `items-and-spells`, `feature`, `playtest`, `new-mod` | One JSON-only staff works in the game |
 | 5 | Server scenarios, `playtester`, `mod-reviewer`, `adopt-mod`, team settings | A scenario catches a wrong mana cost, and a second person adds a feature to an existing mod from a clean clone |
 | 6 | Blockbench route, `models`, `textures`, `animation`, `vfx`, `audio` | An original staff with its own cast effect passes your client check |
 | 7 | Remaining skills, `bump-engine`, `release` | A trial move to a pre-release build lists the real breaks |
 | 8 | Evals and marketplace | The plugin beats a plain Claude session on the eval set |
+
+[The build plan](plan/README.md) splits these steps into tasks that one agent can finish, and names the task that builds each part of this spec.
 
 **Step 1 is built** as Orbo 0.3.0. It also includes the minimum-version checks, the `setup` and `engine-truth` skills, `orbo terms`, the guard and session-start hooks, and Orbo’s voice. Its 20 tests pass on Linux and macOS against a stand-in engine and a stand-in Blockbench. On macOS with real Hytale 0.8.3, the “finished when” check passes: `getTaskRegistry` is found and `SCHEDULED_EXECUTOR` isn’t. It hasn’t run on Windows yet. One command is broken on the real server: `orbo sync --schemas` uses an option that 0.8.3 doesn’t have. The stand-in accepted that option, which hid the bug.
 
@@ -770,7 +773,7 @@ Evals are real model calls, so they [count against your plan](https://code.claud
 1. `orbo gate --full` on the release build itself, not a development build.
 2. Check the jar: no Hytale classes, no vanilla files, no secrets, right server version range.
 3. Set `ServerVersion` to one engine line, for example `>=0.8.0 <0.9.0`.
-4. Upload with the game version tag. [HytalePublisher](https://github.com/AzureDoom/HytalePublisher) covers CurseForge, Modtale and Modifold.
+4. Upload with the game version tag. [HytalePublisher](https://github.com/AzureDoom/HytalePublisher) covers CurseForge, Modtale and Modifold for a mod with a Gradle build. Upload a mod without Java by hand.
 5. Tag the commit and keep the evidence file with it.
 
 ### Legal and platform rules
@@ -794,13 +797,13 @@ This is a reading of the published terms, not legal advice.
 
 1. **What terms cover the sources jar on Maven?** The patch notes offer it for use in an IDE. No licence text was found for it. The harness works without it.
 2. **May an AI assistant read single vanilla asset files as a reference?** Community guides have modders open them, and the terms don’t say. `orbo asset show` assumes yes, shows one file at a time and saves nothing.
-3. **Settled: where are the generated schemas, and are they good enough?** The server writes them to the folder you name: 131 schemas and an index that maps asset folders to schemas. They name every reference, parent type, file root and extension. Of 24,938 vanilla files, 134 don’t match their own schema, in about 30 repeated ways. `orbo lint` keeps those ways as a short list of known gaps.
+3. **Settled: where are the generated schemas, and are they good enough?** The server writes them to the folder you name: 131 schemas and an index that maps asset folders to schemas. They name every reference, parent type, file root and extension. Of 25,006 vanilla files, 131 don’t match their own schema, in a few repeated ways. `orbo lint` keeps those ways as a short list of known gaps. The schemas leave some references out, so Orbo has a list of those too.
 4. **Settled: do the headless flags and log wording match on 0.8.3?** Mostly. The corrected versions are in this spec.
 5. **Settled: is the existing [asset linter](https://github.com/MnkyArts/hytale-asset-lsp) needed?** No. The schemas hold enough, so Orbo writes its own and copies nothing.
 6. **May simulated players join your own test server?** Puppet stays off until Hypixel Studios answers.
-7. **How does Hytale 0.8.3 treat a saved item or block whose name no longer exists?** The rule about released names assumes it is lost. Test it with the canary mod.
+7. **Settled: how does Hytale 0.8.3 treat a saved item or block whose name no longer exists?** It stays in the world under its old name, can’t be used, and works again when the name comes back. The log warns about blocks and says nothing about items. Whether a mod’s own data on a creature survives is still open.
 8. **Can a server’s telemetry be turned off for test runs?** Not with the module setting tried on 0.8.3. Ask Hypixel Studios.
-9. **How far can a test plugin act for a player who isn’t there?** It can spawn creatures, send events and read assets on 0.8.3. Casting a spell and spending mana without a player is untested.
+9. **Settled: how far can a test plugin act for a player who isn’t there?** A creature that it spawns can hold an item, cast, charge, spend mana, hit, use a block and get an effect. Screens, sound, and anything that asks for a player need a person in the game.
 
 ### How sure each part is
 
@@ -815,7 +818,7 @@ This is a reading of the published terms, not legal advice.
 | Thread and event rules | High | Compiled and run on real 0.8.3 |
 | Saved-data rules | Medium | Community notes checked on 0.5.9 to 0.7.3 |
 | Headless commands and log wording | High on macOS | Measured on real 0.8.3 |
-| Server scenarios | Medium | A trial plugin spawned a creature, sent an event and stopped the server. Nothing is built yet |
+| Server scenarios | Medium | Trial plugins cast spells, spent mana, hit and used blocks with creatures on real 0.8.3. Nothing is built yet |
 | Team workflow and adopting existing mods | Low | A design only, nothing built yet |
 | Quality of AI-made models | Unknown | Needs your eye on real output |
 

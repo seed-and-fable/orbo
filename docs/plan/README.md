@@ -7,7 +7,7 @@ This turns [the spec](../spec.md) into tasks that one agent can finish in one br
 | This page | Order of work, decisions, how to hand out tasks |
 | [contracts.md](contracts.md) | Exact shapes shared between tasks: functions, files, output. Read it before writing code |
 | [engine-facts.md](engine-facts.md) | What was measured on real Hytale 0.8.3 |
-| `step-*.md` | The tasks |
+| `step-*.md` | The 101 tasks. Step 2 has two files |
 | `coverage.md` | Every part of the spec and the task that builds it |
 
 ## Steps
@@ -53,7 +53,9 @@ Open a pull request when every box under "Done when" is ticked. Don't merge it.
 5. **Follow the contract.** If a contract turns out wrong, fix `contracts.md` in your branch, say so in the first line of the pull request, and check that no task in progress relies on the old shape.
 6. **Look engine facts up.** Use `orbo api`, `orbo asset` and the schemas. If a fact can't be confirmed, write "could not check" in the pull request. Never fill a gap from memory.
 7. **Run `node check.mjs`** before you say you are done.
-8. **Mark it.** Set the task's Status to `done` in the same branch.
+8. **Try Claude Code without a person.** Where a task says "in Claude Code", run `claude -p "<question>" --plugin-dir <this checkout>/orbo` in a throwaway mod. What only works in an open session, such as `/reload-plugins` or `/tasks`, goes into the pull request as "not tried live", and the task that closes the step looks at it.
+9. **Keep private addresses out of the history.** This repository is public, and an email in a commit stays there. Run `git config user.email` before your first commit. If it doesn't end in `@users.noreply.github.com`, commit with `git -c user.email="$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')" commit`.
+10. **Mark it.** Set the task's Status to `done` in the same branch.
 
 ### Fields in a task
 
@@ -85,25 +87,41 @@ These settle questions the spec leaves open. Each is in the spec too, where it c
 | Skills list the engine names they rely on in `facts.json` | One command can then check every skill against a new Hytale version |
 | No jar in the repository, so `orbo new` creates the Gradle wrapper | The repository check forbids jars |
 | The MCP server gains only `lint` and `gate` | That makes nine tools, under the limit of ten |
+| Orbo keeps its own list of names that neither the game nor its schemas check | The server boots clean with a portal that leads nowhere. All of vanilla passes the list |
+| A missing reference is an error, also where the game stays silent | Otherwise the item simply does nothing in the game |
+| Only a person at a terminal can sign gate 5 | Claude has no terminal there, so it can't sign for you |
+| The `Stop` hook holds Claude once for each state of the files | Twice would be a circle, and a missing tool isn't Claude's to fix |
+| Scenarios use creatures that cast for a player who isn't there | Hytale's terms prohibit bots, and a creature is none |
+| Evals run without a shell | They can't prove that a mod builds. The proofs at the end of steps 4 to 6 do that |
+| No skill uses `paths` | A new model has no file yet, so the skill would never load for it |
 | `new` and `adopt` are commands | Copying a template and listing files must give the same result every time. The skills handle the conversation |
 
 ## What only you can do
 
 | What | When | Task |
 | --- | --- | --- |
-| Install Gradle 9.1 or later on this Mac (`brew install gradle`) | Before step 3 | T314 |
-| Install the Blockbench MCP plugin | Before step 6 | T601 |
-| Run Orbo on a Windows computer with Hytale | Step 1, and again at step 8 | T106, T806 |
-| Look at the staff in the game | Steps 4 and 6 | T407, T612 |
+| Send the five questions to Hypixel Studios. They are written, and nothing waits for the answer | Any time | T808 |
+| Run Orbo on a Windows computer with Hytale: 30 minutes, then 45 | Step 1, and again at step 8 | T106, T806 |
+| Tag and push each version after its closing task is merged. New mods pin the tag, so `v0.7.0` has to exist before anyone uses it | The end of each step | T109, T220, T314, T408, T517, T613, T711, T807 |
+| Remove the old marketplace name on your computer and install again: it changes from `orbo-dev` to `seed-and-fable` | The end of step 1 | T109 |
+| Install Gradle 9.1 or later (`brew install gradle` on a Mac) | Before step 3 ends | T307, T314 |
+| Look at the canary mod in the game once. The release doesn't wait for it | Step 3 | T314 |
+| Look at the staff in the game: 10 minutes each | Steps 4 and 6 | T407, T612 |
+| Allow one trial of the mod workflow in a private repository | Step 5 | T514 |
 | Bring a second person, or a second computer and a clean clone | Step 5 | T516 |
-| Ask Hypixel Studios about the sources jar, simulated players, reading single vanilla files and telemetry | Any time | T808 |
-| Approve the cost of an eval run | Step 8 | T805 |
+| Install the Blockbench MCP plugin | Before step 6 | T601 |
+| Decide whether an experimental art tool may build and run somebody else's code | Step 6 | T610 |
+| Play with a deliberately broken staff while Claude watches the log | Step 7 | T709 |
+| Switch the launcher to pre-release for the trial move | Step 7 | T710 |
+| Approve the cost of an eval run, once for a measured pair and once for the whole run | Step 8 | T805 |
 
 ## Risks
 
 | Risk | Plan |
 | --- | --- |
-| A test plugin may not be able to cast a spell without a player | T501 finds out before the scenario kit is built, and names a fallback |
+| A creature pays every cost twice on 0.8.3 | The scenario kit measures the factor at each start. T501 has the details |
+| Gradle's own output is known only from its documentation | T307 is written from it, and T314 tries it for real |
+| A saved world holds the computer's network name | T512 looks for another storage first, and refuses to save a world that holds the name |
 | Hytale updates in the middle of the build | Pin 0.8.3 until step 7. T706 and T710 then handle the move |
 | Windows behaves differently | Path logic takes the platform as an argument. T106 runs early to find surprises |
 | The stand-in drifts from the real server again | T103 records its behaviour as data, and T105 compares that with the real `--help` |

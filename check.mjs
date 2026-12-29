@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { problems as planProblems } from './docs/plan/plan.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const at = (...p) => path.join(root, ...p);
@@ -16,8 +17,9 @@ const run = (command, args) => {
   return { ok: r.status === 0, late: r.error?.code === 'ETIMEDOUT', missing: r.error?.code === 'ENOENT' || (win && r.status === 1 && /not recognized/i.test(r.stderr)), text: `${r.stdout || ''}${r.stderr || ''}` };
 };
 
+// In a git worktree .git is a file, and it holds the folder of the main checkout. Claude Code puts worktrees in .claude/worktrees/.
 const files = fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
-  .map((f) => path.relative(root, path.join(f.parentPath || f.path, f.name)).replaceAll('\\', '/')).filter((f) => !/(^|\/)(\.git|node_modules)\//.test(f) && !f.endsWith('.DS_Store'));
+  .map((f) => path.relative(root, path.join(f.parentPath || f.path, f.name)).replaceAll('\\', '/')).filter((f) => !/(^|\/)(\.git|node_modules)(\/|$)|^\.claude\/worktrees\//.test(f) && !f.endsWith('.DS_Store'));
 const spec = read('docs', 'spec.md');
 const section = (title) => { const from = spec.indexOf(`\n${title}\n`); if (from < 0) throw new Error(`the spec has no "${title}" section`); const rest = spec.slice(from + title.length + 2); const end = rest.search(/\n#{1,3} /); return end < 0 ? rest : rest.slice(0, end); };
 const rows = (text) => text.split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')));
@@ -76,6 +78,8 @@ const checks = {
 
   'Links between files work': () => files.filter((f) => f.endsWith('.md')).flatMap((f) => [...read(f).replace(/```[^]*?```/g, '').matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g)].filter((m) => !fs.existsSync(path.join(root, path.dirname(f), m[1]))).map((m) => `${f} links to ${m[1]}, which does not exist`)),
 
+  'The build plan covers the spec, and no two tasks clash': () => planProblems(),
+
   'Claude Code accepts the plugin': () => {
     const out = [];
     for (const dir of ['orbo', '.']) {
@@ -89,7 +93,7 @@ const checks = {
   'Tests pass': () => {
     const javac = run(process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', process.platform === 'win32' ? 'javac.exe' : 'javac') : 'javac', ['-version']);
     if (!javac.ok) return 'no JDK on this path (needs 21 or later)';
-    const r = run(process.execPath, ['--test', '--test-reporter=tap', ...fs.readdirSync(at('orbo', 'tests')).filter((f) => f.endsWith('.test.mjs')).map((f) => at('orbo', 'tests', f))]);
+    const r = run(process.execPath, ['--test', '--test-reporter=tap', ...[['orbo', 'tests'], ['docs', 'plan']].flatMap((dir) => fs.readdirSync(at(...dir)).filter((f) => f.endsWith('.test.mjs')).map((f) => at(...dir, f)))]);
     if (r.late) return ['stopped after 5 minutes without finishing'];
     return r.ok ? [] : r.text.split('\n').filter((l) => /^not ok|^\s+error:/.test(l)).map((l) => l.trim());
   },
