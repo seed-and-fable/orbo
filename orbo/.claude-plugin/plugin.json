@@ -1,0 +1,11 @@
+{
+  "name": "orbo",
+  "displayName": "Orbo",
+  "version": "0.3.0",
+  "description": "Your complete, end-to-end Hytale development and modding harness. Checks engine classes and game assets in one pinned version, and keeps mod work inside Hytale's terms.",
+  "author": { "name": "Seed and Fable" },
+  "license": "MIT",
+  "keywords": ["hytale", "modding", "java"],
+  "engines": { "claude-code": ">=2.1.323" },
+  "network": { "hosts": ["maven.hytale.com"] }
+}

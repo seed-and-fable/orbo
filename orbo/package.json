@@ -1,0 +1,10 @@
+{
+  "name": "orbo-hytale",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Makes the orbo command work in your own terminal",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "bin": { "orbo": "scripts/orbo.mjs" }
+}

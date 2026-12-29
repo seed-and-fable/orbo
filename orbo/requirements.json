@@ -1,0 +1,23 @@
+{
+  "checked": "2026-12-29",
+  "tools": {
+    "claude": { "name": "Claude Code", "min": "2.1.323", "for": "code", "why": "Orbo's hooks need it",
+      "install": { "win32": "winget upgrade Anthropic.ClaudeCode, or claude update", "darwin": "claude update" } },
+    "node": { "name": "Node", "min": "20.0.0", "for": "code", "why": "runs Orbo",
+      "install": { "win32": "winget install -e --id OpenJS.NodeJS", "darwin": "brew install node" } },
+    "java": { "name": "Java JDK", "min": "25.0.0", "exactMajor": 25, "for": "code", "why": "Hytale's server and mods use Java 25",
+      "install": { "win32": "winget install -e --id EclipseAdoptium.Temurin.25.JDK", "darwin": "brew install --cask temurin@25" } },
+    "git": { "name": "Git", "min": "2.0.0", "for": "code", "why": "lets you review and undo changes",
+      "install": { "win32": "winget install -e --id Git.Git", "darwin": "xcode-select --install" } },
+    "gradle": { "name": "Gradle", "min": "9.1.0", "for": "code", "why": "the first version that runs on Java 25",
+      "install": { "win32": "follow https://gradle.org/install", "darwin": "brew install gradle" } },
+    "hytale": { "name": "Hytale", "min": "0.8.0", "for": "code", "why": "Orbo's rules are written for Update 8",
+      "install": { "win32": "install or update it with the launcher from https://hytale.com", "darwin": "install or update it with the launcher from https://hytale.com" } },
+    "blockbench": { "name": "Blockbench", "min": "5.2.0", "for": "models", "why": "the Hytale Models plugin needs it",
+      "install": { "win32": "winget install -e --id JannisX11.Blockbench", "darwin": "brew install --cask blockbench" } },
+    "hytaleModels": { "name": "Hytale Models plugin", "min": "0.12.0", "for": "models", "why": "holds the official exporter; older versions are untested",
+      "install": { "any": "in Blockbench: File > Plugins, search for Hytale Models, then Install or Update" } },
+    "blockbenchMcp": { "name": "Blockbench MCP plugin", "min": "1.11.0", "for": "models", "why": "lets Claude work in Blockbench; older versions are untested",
+      "install": { "any": "in Blockbench: File > Plugins > Load Plugin from URL, then paste https://jasonjgardner.github.io/blockbench-mcp-plugin/mcp.js" } }
+  }
+}

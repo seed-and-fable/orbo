@@ -1,0 +1,8 @@
+{
+  "name": "orbo-dev",
+  "description": "Local marketplace for Orbo",
+  "owner": { "name": "Seed and Fable" },
+  "plugins": [
+    { "name": "orbo", "source": "./orbo", "description": "Your complete, end-to-end Hytale development and modding harness" }
+  ]
+}
