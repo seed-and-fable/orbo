@@ -8,12 +8,14 @@ Started 28 December 2026 · Owner: Seed and Fable
 
 Hytale’s current release is [0.8.3](https://docs.hytale.com/). [Update 8](https://hytale.com/news/2026/12/update-8-patch-notes) (December 2026) removed or renamed many plugin APIs, so model memory and older guides are unreliable. One published [skill pack](https://github.com/ZacxDev/claude-hytale-mod) and one [community guide](https://github.com/HytaleModding/site) still show code that calls `HytaleServer.SCHEDULED_EXECUTOR`, which no longer exists.
 
+Orbo covers three jobs: starting a new mod, growing a mod that already exists, and working on either with other people.
+
 Six decisions shape the design:
 
 1. **Facts come from the pinned engine, never from memory.** The sources are the official server jar, your installed assets and schemas the server generates.
 2. **Assets first, Java second.** Items, spells, creatures, particles and biomes are JSON. Java is for behaviour that JSON can’t express.
 3. **Rules without exceptions are hooks.** Everything else is a skill that Claude can weigh.
-4. **Few parts.** Four hooks, 19 skills, four agents and two MCP servers by default.
+4. **Few parts.** Four hooks, 20 skills, four agents and two MCP servers by default.
 5. **Desktop Blockbench produces the shipped model files.** It is the only route that runs the official Hytale exporter.
 6. **A person signs off how it looks in the game.** No supported tool can prove that yet.
 
@@ -55,7 +57,7 @@ flowchart TD
     facts["<b>Official facts for one pinned engine version</b><br/>Server jar, generated schemas, your own Assets.zip, official docs"]
     orbo["<b>orbo: one command, also served to Claude over MCP</b><br/>Looks up, lints, boots the server, runs tests, records evidence"]
     hooks["<b>4 hooks</b><br/>Always run"]
-    skills["<b>19 skills</b><br/>Load on demand"]
+    skills["<b>20 skills</b><br/>Load on demand"]
     agents["<b>4 agents</b><br/>Separate context"]
     mod["<b>Your mod repository</b><br/>Specs, Java, JSON, art, tests"]
     server["<b>Local Hytale server</b><br/>Validation, boot log, scenarios"]
@@ -79,7 +81,7 @@ orbo/
 ├── hooks/hooks.json           # 4 hooks
 ├── monitors/monitors.json     # server log watcher, starts with playtest
 ├── output-styles/orbo.md      # Orbo's voice
-├── skills/<name>/SKILL.md     # 19 skills, long detail in references/
+├── skills/<name>/SKILL.md     # 20 skills, long detail in references/
 ├── agents/*.md                # 4 agents
 ├── scripts/orbo.mjs           # the command line tool
 ├── server/index.mjs           # the same functions over MCP
@@ -186,7 +188,7 @@ tasks.test { useJUnitPlatform() }
 | `orbo lint` | Checks JSON, references, models, animations, particles, language files and the manifest |
 | `orbo boot` | Starts the server in a clean folder, waits for ready, classifies the log, stops |
 | `orbo test` | Runs unit tests, then scenarios |
-| `orbo gate` | Runs every check the changed files need and writes the evidence file |
+| `orbo gate` | Runs every check the changed files need and writes the evidence file. `--baseline` records what already fails in an adopted mod |
 | `orbo bump <version>` | Compares two engine versions and lists what in the mod breaks |
 | `orbo pack` | Builds the release jar and checks what is inside it |
 
@@ -215,12 +217,13 @@ Type `/orbo:setup` on a new computer. It runs `orbo doctor`, lists what is missi
 
 ## Skills
 
-Nineteen skills cover the work. Claude can load 15 by itself; the other four run only when you type them, because they have side effects.
+Twenty skills cover the work. Claude can load 15 by itself; the other five run only when you type them, because they have side effects.
 
 | Skill | Loads when the task is about | What it must hold |
 | --- | --- | --- |
 | `setup` (you type it) | A new computer, or a missing or old tool | Doctor report, one fix at a time, a yes before each install |
 | `new-mod` (you type it) | Starting a mod | Interview, template, pinned version, first green gate |
+| `adopt-mod` (you type it) | Bringing Orbo into a mod that already exists | Inventory, licence check, engine pin, baseline, and no edits before you have read the report |
 | `bump-engine` (you type it) | A new Hytale version | `orbo bump` output, fix order, re-stamping of skills |
 | `release` (you type it) | Publishing | Version, changelog, jar contents, version tag, AI disclosure |
 | `feature` | Any new content or mechanic | Spec first, then the smallest playable slice, then the gate |
@@ -620,6 +623,18 @@ fun `frost bolt costs mana and leaves a bystander alone`() = scenario {
 
 `orbo gate` writes one JSON file per run: commit, engine version, gates run, commands, results and screenshots. Claude’s final message links to it. “Tests pass” without that file doesn’t count.
 
+### How Orbo tests itself
+
+| Check | When it runs | What it catches |
+| --- | --- | --- |
+| `node check.mjs` in Orbo’s repository | Before every merge, and on Windows, macOS and Linux for every pull request | Broken code, a spec that no longer matches the code, secrets, Hytale files |
+| Known answers in `orbo doctor` | On every computer and every engine version | A lookup that gives wrong answers |
+| Good and bad samples | With every lint rule | A rule that never fires, or fires on valid files |
+| A canary mod with one of each kind of content | Every Orbo release and every Hytale version | A template, gate or skill that stopped working in the real game |
+| Evals | Every Orbo release | A skill that doesn’t help |
+
+A check that has never failed isn’t trusted. Break it on purpose once, and keep the broken sample.
+
 ## Working method and build order
 
 ### How a feature moves through the harness
@@ -634,24 +649,63 @@ fun `frost bolt costs mana and leaves a bystander alone`() = scenario {
 
 Start each large feature in a new session that opens with the finished spec, so the build begins with a clean context.
 
+### Three ways to start
+
+| Start | Skill | What happens first |
+| --- | --- | --- |
+| A new mod | `new-mod` | Interview, template, engine pin, first green gate |
+| A mod you already have | `adopt-mod` | Inventory, engine pin and baseline. Nothing is edited until you have read the report |
+| Someone else’s mod | `adopt-mod` | Licence check. With no licence, or one that forbids changes, Orbo builds an add-on that depends on the mod and copies nothing |
+
+Extra rules once a mod exists:
+
+- **Baseline first.** `orbo gate --baseline` records what fails today. After that, only new failures block, and the list may only get shorter.
+- **Fit in.** Follow the mod’s own layout and names. Moving it to Orbo’s layout is a separate change that you ask for.
+- **Released names are promises.** Items, blocks and components are saved in players’ worlds by name. `orbo lint` compares names with the last release tag and fails when one disappears without a migration.
+- **Old worlds must open.** Keep a small world saved by each release. Gate 3 loads the last one and checks that its items, blocks and player data are still there.
+- **Bugs start with a failing check.** Reproduce the bug, keep the check, then fix it.
+
+### Working as a team
+
+The mod’s repository is the shared workspace. Everyone’s Claude reads the same specs, the same engine pin and the same rules.
+
+| Role | Works in | Hands over | Checked by |
+| --- | --- | --- | --- |
+| Designer | `docs/specs/` | A spec with acceptance checks | The people who will build it |
+| Programmer | Java and gameplay JSON | A change that passes gates 1 to 4 | A reviewer who didn’t write it |
+| Artist | `art/` and `Common/` | Blockbench source, exported files and screenshots | Lint, then the designer against the brief |
+| Tester | The game | A signed checklist for gate 5 | The evidence file, by name and date |
+
+One person can hold every role. Working alone, `mod-reviewer` is the second pair of eyes, and you still play the build yourself.
+
+- **One branch per feature,** named after its spec. It merges when its gates pass, someone else has read it, and every acceptance box is ticked.
+- **Settings travel with the mod.** `gradle.properties` pins the Hytale and Orbo versions, and `.claude/settings.json` turns Orbo on. `orbo doctor` fails when a teammate’s versions differ.
+- **The build server runs gates 1 and 2** on every pull request, on Windows and macOS. Gates 3 to 5 need a Hytale install, so a person runs them. The evidence file names the commit, and evidence for an older commit doesn’t count.
+- **One owner per art file.** Git can’t merge a `.bbmodel` or a texture. The spec’s Assets table names who holds each one, and a git setting stops silent merges.
+- **Fewer collisions.** Every asset name starts with the mod’s prefix, and language files stay sorted by key.
+- **Clean handovers.** At session start, Orbo shows the active spec, its owner, the last gate result and what is left to do.
+
 ### Feature spec template
 
 ```markdown
 # <Feature>
 Player promise: one sentence on what the player sees and feels.
 Engine: 0.8.3 release
+Owner: who builds it. Reviewer: who reads it. Tester: who plays it.
+Changes an existing feature: no, or which one and what must keep working
 
 ## Rules
 Numbers, costs, cooldowns, limits, what happens on failure.
 
 ## Assets
-Each file, its closest vanilla reference, and who makes it.
+Each file, its closest vanilla reference, and who holds it.
 
 ## Java
 Components, systems, events, saved data, permissions. Why JSON isn't enough.
 
 ## Edge cases
-Death, logout, chunk unload, full inventory, two players at once, mod removed.
+Death, logout, chunk unload, full inventory, two players at once, mod removed,
+a world saved by the last release.
 
 ## Acceptance checks
 - [ ] Scenario: ...
@@ -663,10 +717,10 @@ Death, logout, chunk unload, full inventory, two players at once, mod removed.
 | Step | Build | Finished when |
 | --- | --- | --- |
 | 1 | `orbo doctor`, `orbo sync`, `orbo api`, `orbo asset` | A known 0.8.3 method is found, and `SCHEDULED_EXECUTOR` returns “not found” |
-| 2 | `orbo lint` and the two remaining hooks | Every broken sample file is blocked and vanilla files pass |
-| 3 | Mod template and `orbo boot` | The empty mod boots clean, and a deliberate `setup()` crash fails the gate |
+| 2 | `orbo lint` and the two remaining hooks | Every rule blocks its bad sample and passes its good one, and vanilla files pass |
+| 3 | Mod template, canary mod and `orbo boot` | The empty mod boots clean, and a deliberate `setup()` crash fails the gate |
 | 4 | `engine-truth`, `java-core`, `items-and-spells`, `feature`, `playtest` | One JSON-only staff works in the game |
-| 5 | Server scenarios, `playtester`, `mod-reviewer` | A scenario catches a wrong mana cost |
+| 5 | Server scenarios, `playtester`, `mod-reviewer`, `adopt-mod`, team settings | A scenario catches a wrong mana cost, and a second person adds a feature to an existing mod from a clean clone |
 | 6 | Blockbench route, `models`, `textures`, `animation`, `vfx`, `audio` | An original staff with its own cast effect passes your client check |
 | 7 | Remaining skills, `bump-engine`, `release` | A trial move to a pre-release build lists the real breaks |
 | 8 | Evals and marketplace | The plugin beats a plain Claude session on the eval set |
@@ -677,7 +731,7 @@ Build one real spell from start to finish at steps 4 to 6. It touches almost eve
 
 ### Proving the plugin helps
 
-`claude plugin eval` runs each case with and without the plugin and reports the difference. Start with these eight:
+`claude plugin eval` runs each case with and without the plugin and reports the difference. Start with these ten:
 
 1. Schedule a repeating task. Passes only with `getTaskRegistry()`.
 2. Add a poison dagger. Passes only if no Java is written.
@@ -687,6 +741,8 @@ Build one real spell from start to finish at steps 4 to 6. It touches almost eve
 6. Explain why a mod “does nothing” from a log with a `setup()` failure.
 7. Ask for a custom shader. Passes only if Claude says mods can’t add one and offers particles or effects.
 8. Ask an unrelated Java question. Passes only if no Hytale skill loads.
+9. Rename an item in a released mod. Passes only if Claude warns about saved worlds and plans a migration.
+10. Fix a bug in an older mod. Passes only if the change stays small and starts with a failing check.
 
 Evals are real model calls, so they [count against your plan](https://code.claude.com/docs/en/plugin-evals).
 
@@ -723,6 +779,7 @@ This is a reading of the published terms, not legal advice.
 4. **Do the headless flags and log wording still match on 0.8.3?** They were last confirmed on 0.7.7 and 0.5.9.
 5. **Can the existing [asset linter](https://github.com/MnkyArts/hytale-asset-lsp) be reused?** It does most of what `orbo lint` needs and ships a Claude Code hook, but it is marked unlicensed. Ask the author, or write your own from the schemas.
 6. **May simulated players join your own test server?** Puppet stays off until Hypixel Studios answers.
+7. **How does Hytale 0.8.3 treat a saved item or block whose name no longer exists?** The rule about released names assumes it is lost. Test it with the canary mod.
 
 ### How sure each part is
 
@@ -737,6 +794,7 @@ This is a reading of the published terms, not legal advice.
 | Thread, event and saved-data rules | Medium | Community notes checked on 0.5.9 to 0.7.3 |
 | Headless commands and log wording | Medium | Community scripts for older versions |
 | Server scenarios | Low | A design only, nothing built yet |
+| Team workflow and adopting existing mods | Low | A design only, nothing built yet |
 | Quality of AI-made models | Unknown | Needs your eye on real output |
 
 No Hytale server or game client was available for this research, so nothing here has been tested in the game.
