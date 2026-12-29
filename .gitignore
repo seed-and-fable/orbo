@@ -1,0 +1,11 @@
+# Never commit Hytale's own files. Each person uses their own install.
+Assets.zip
+HytaleServer.jar
+*.jar
+*.class
+
+node_modules/
+*.zip
+.env
+.DS_Store
+.claude/settings.local.json

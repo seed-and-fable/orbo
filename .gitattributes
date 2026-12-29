@@ -1,0 +1,3 @@
+# Same line endings on Windows and Mac, so changes show only real edits.
+* text=auto eol=lf
+*.png binary
