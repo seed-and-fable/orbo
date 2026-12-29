@@ -77,7 +77,7 @@ stripAnsi(text)
 fileHashes(mod)                // [{ path, hash }], the lines behind fingerprint (T308 exports it)
 ```
 
-`walk` skips links, `.DS_Store`, `Thumbs.db`, `desktop.ini`, and the folders `.git`, `.gradle`, `.idea`, `build`, `node_modules`, `run` and `out`. Inside `Server/` or `Common/` it skips no folder, because `Server/Prefabs/build/` is real content.
+`walk` skips links, `.DS_Store`, `Thumbs.db`, `desktop.ini`, and the folders `.git`, `.gradle`, `.idea`, `build`, `node_modules`, `run` and `out`. Inside `Server/` or `Common/` it skips only `.git`, because `Server/Prefabs/build/` is real content.
 
 `fingerprint` covers only what changes the built mod: the resource, Java, test and scenario folders, `*.gradle`, `*.gradle.kts`, `gradle.properties`, `gradle/`, `.orbo/config.json`, and from T510 on `.orbo/baseline.json`. It hashes sorted lines of `<path>\0<sha256 of content>`. Text files have CRLF turned into LF first, so Windows and Mac agree.
 
@@ -210,7 +210,7 @@ parseJson(text)
 ```js
 runServer({ jar, assets, mods = [], args = [], config = null, timeout = 90000, onLine = null,
             java = requireJava().command, keep = false, platform = process.platform })
-// → Promise<{ exit, timedOut, seconds, log, dir }>  log is plain text without colour codes; dir is the run folder with keep, else null
+// → Promise<{ exit, timedOut, seconds, limit, log, dir }>  limit is timeout in whole seconds; log is plain text without colour codes; dir is the run folder with keep, else null
 ```
 
 `mods` are full paths of jars, zips or pack folders. It copies them, so the originals are never locked. It makes its own temporary folder, always adds `--auth-mode offline --disable-sentry --bind 127.0.0.1:0`, stops the whole process tree on timeout, and removes the folder afterwards. It never uses the player's own Hytale folders.
@@ -240,6 +240,7 @@ judge(read, mod, { expectReady = true, built = [], run = null })   // read is wh
 - `kinds` has one fingerprint for each kind of file, so Orbo can tell what changed since a green run without Git. `base` names what the changes were compared with, or is `null` for a full run.
 - `needed` is false for a gate that had nothing to do. `ok` is true when every gate with `needed: true` is `pass`. A gap in Orbo is never a needed gate.
 - Every run goes to `.orbo/runs/<time>.json`, which Git ignores and which keeps the newest 20. A green run also writes `.orbo/evidence/<branch>.json`, which is committed.
+- A signature counts for exactly the files it was given for. A later run for the same files takes over `client` from the evidence.
 - All text passes through `neutral()`.
 - `known` counts problems already in `.orbo/baseline.json` (T510): `[{ rule, file, at, message }]`, sorted, and only ever shorter.
 - `.orbo/retired.json` (T511) lists names that a release removed on purpose: `[{ name, in, why }]`.

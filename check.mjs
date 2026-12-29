@@ -42,7 +42,7 @@ const checks = {
 
   'One version everywhere': () => {
     const v = json('orbo', '.claude-plugin', 'plugin.json').version;
-    const seen = { 'orbo/package.json': json('orbo', 'package.json').version, 'orbo/server/index.mjs': /serverInfo: \{ name: 'orbo', version: '([^']+)'/.exec(read('orbo', 'server', 'index.mjs'))?.[1], 'docs/spec.md (Build order)': /\*\*Step \d is built\*\* as Orbo ([\d.]+\d)/.exec(spec)?.[1] };
+    const seen = { 'orbo/package.json': json('orbo', 'package.json').version, 'orbo/server/index.mjs': /serverInfo: \{ name: 'orbo', version: '([^']+)'/.exec(read('orbo', 'server', 'index.mjs'))?.[1], 'docs/spec.md (Build order)': /\*\*Step \d is built\*\* as Orbo (\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?)/.exec(spec)?.[1] };
     return Object.entries(seen).filter(([, x]) => x !== v).map(([where, x]) => `${where} says ${x}, plugin.json says ${v}`);
   },
 

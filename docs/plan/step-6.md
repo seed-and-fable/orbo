@@ -10,7 +10,7 @@ T606, T607, T609, T610 and T611 need no Blockbench, so they can run at once from
 | --- | --- |
 | Story | As an artist, I want Claude to work in the Blockbench I already have open, so that I can watch the model grow and step in at any time |
 | Spec | Tool servers; Setup; Setup and minimum versions |
-| Needs | T105, T513 |
+| Needs | T105, T511, T513 |
 | Owns | `orbo/tests/blockbench.test.mjs` |
 | Edits | `orbo/.mcp.json` (adds the `blockbench` server), `orbo/templates/mod/.claude/settings.json` (denies `risky_eval`), `orbo/scripts/lib/doctor.mjs` (adds two rows), `orbo/scripts/lib/tools.mjs` (`askBlockbench` also reports `risky_eval`) |
 | Size | M |
@@ -89,7 +89,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
 | --- | --- |
 | Story | As the writer of the art skills, I want to know which Blockbench tools do what they promise, so that the skills teach a route that works |
 | Spec | Setup; Modelling loop; Tool servers; Routes that don’t need the desktop app |
-| Needs | T601 |
+| Needs | T212, T213, T601 |
 | Owns | `docs/plan/spike-blockbench.md` |
 | Edits | none |
 | Size | M |
@@ -172,7 +172,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
 | --- | --- |
 | Story | As a modder who can't model, I want Claude to build a model that belongs in Hytale and to judge its own screenshots honestly, so that my staff doesn't look like a stack of boxes |
 | Spec | Skills; Rules for writing the skills; Model rules the linter enforces; Modelling loop; Setup |
-| Needs | T211, T401, T602 |
+| Needs | T211, T401, T602, T609 |
 | Owns | `orbo/skills/models/` |
 | Edits | none |
 | Size | L |
@@ -263,7 +263,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
 | --- | --- |
 | Story | As an artist, I want Claude to paint light and wear into a texture the way Hytale does, so that the model doesn't look like plastic |
 | Spec | Skills; Rules for writing the skills; Texture rules; Modelling loop; Model rules the linter enforces |
-| Needs | T213, T401, T602 |
+| Needs | T213, T401, T602, T609 |
 | Owns | `orbo/skills/textures/` |
 | Edits | none |
 | Size | M |
@@ -410,7 +410,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
 | --- | --- |
 | Story | As a player, I want a spell to gather, burst and fade in a shape I recognise across a battlefield, so that magic feels powerful and I still see what is going on |
 | Spec | Skills; Rules for writing the skills; Visual effects; What Hytale modding allows today |
-| Needs | T214, T401 |
+| Needs | T214, T303, T401 |
 | Owns | `orbo/skills/vfx/` |
 | Edits | none |
 | Size | L |
@@ -504,7 +504,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
     - Particle Workbench can draw a rough preview. It is optional, and its licence is missing (T611).
 13. **What can't be done:** a custom shader, a new post-processing filter, code on the client, or reading a moving bone on the server. Say so in one sentence and offer the nearest way: `Erosion` with `UVMotion` for flowing energy, `ModelVFX` for a body that burns or freezes, `ScreenEffect` for a picture over the screen, `Distortion` for heat, `fullbright` for glow.
 14. **`references/study.md`**: seven vanilla effects to read before a new one, one at a time with `orbo asset show`, and one sentence on what each teaches: `Fireball_Cast_Charge` (four sizes started 0.33 seconds apart look like growth), `IceBall` (trail), `IceBall_Explosion` (flash, ring, shards and late debris), `Aura_Heal` (two attractors, few particles), `Portal_Purple` (two particles and `UVMotion`), `Sword_Bash_Distortion` (one particle for 0.13 seconds), and `Server/Particles/Combat/Fire_Stick/Fire_Trap/Fire_AoE.particlesystem` (ring, sparks and flat circle).
-15. `facts.json`: full paths of those seven, `Server/Camera/CameraEffect/Abilities/Ability_Cast_Generic.json`, the seven textures under `Common/Particles/Textures/`, and `Server/Entity/ModelVFX/Burn.json`. `api`: `ParticleUtil#spawnParticleEffect`, `ParticleSystem#getAssetMap`. `fields`: every top-level key named above for `ParticleSystem`, `ParticleSpawner`, `Trail`, `ModelVFX`, `EntityEffect`, `Projectile` and `CameraEffect`.
+15. `facts.json`: full paths of those seven, `Server/Camera/CameraEffect/Abilities/Ability_Cast_Generic.json`, the six textures of the recipes under `Common/Particles/Textures/`, and `Server/Entity/ModelVFX/Burn.json`. `api`: `ParticleUtil#spawnParticleEffect`, `ParticleSystem#getAssetMap`. `fields`: every top-level key named above for `ParticleSystem`, `ParticleSpawner`, `Trail`, `ModelVFX`, `EntityEffect`, `Projectile` and `CameraEffect`.
 16. In the spec, under "Visual effects", add the bullet on `Effects.WorldParticles`, the house limits, and the sentence that no supported preview exists.
 
 ### Tests
@@ -533,7 +533,7 @@ In `orbo/tests/blockbench.test.mjs`, with a stand-in HTTP server on a free port.
 | --- | --- |
 | Story | As a player, I want to hear a spell charge, leave and land from the right place, so that I know what happens behind me |
 | Spec | Skills; Rules for writing the skills; Sound |
-| Needs | T215, T401 |
+| Needs | T215, T303, T401, T609 |
 | Owns | `orbo/skills/audio/` |
 | Edits | none |
 | Size | M |
@@ -684,7 +684,7 @@ UNSURE: ...
 | --- | --- |
 | Story | As a mod owner who wants to publish, I want a record of who or what made each picture, model and sound, so that I can answer a mod site's questions about AI and licences without guessing |
 | Spec | Working as a team; Legal and platform rules; Mod repository; What each gate checks |
-| Needs | T201, T304 |
+| Needs | T201, T304, T220 |
 | Owns | `orbo/scripts/lib/rules/credits.mjs`, `orbo/tests/samples/lint/credits/` |
 | Edits | `orbo/templates/mod/art/` (adds `credits/README.md`) |
 | Size | M |

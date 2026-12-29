@@ -45,7 +45,7 @@ tags: [eval-8]
 
    `Bash` is left out of every case. It needs a sandbox, which native Windows doesn't have. So no case can build or run anything, and no grader may ask for that.
 3. **What a run sees.** Each run gets an empty workspace and a temporary home folder. The player's Hytale, `~/.orbo` and any `CLAUDE.md` in the workspace are not there. The plugin's hooks do run. So the session start hook will say that the engine isn't synced, and the shared answers must hold a `sync` that succeeds.
-4. **`scaffold.sh`** is the same three lines in every case that has files: `set -eu`, find its own folder with `dirname "$0"`, and `cp -R "$here/files/." .`. `case.yaml` holds `schema_version: "1.1"`, `name` and `context.scaffold_script: scaffold.sh`.
+4. **`scaffold.sh`** starts with the same three lines in every case that has files: `set -eu`, find its own folder with `dirname "$0"`, and `cp -R "$here/files/." .`. `case.yaml` holds `schema_version: "1.1"`, `name` and `context.scaffold_script: scaffold.sh`.
 5. **Shared answers in `orbo/evals/mocks/orbo/`.** A tool without a file there doesn't exist in the run.
    - `_tools.json`: the real answer to `tools/list`. Write it with `handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })` from `orbo/server/index.mjs`, keeping only `result`.
    - `api.md`, `asset_find.md`, `asset_show.md`, `asset_refs.md`: `type: agent`. A small model plays the tool from the text in the file. The text says: answer only from this table, copy the lines exactly, and for anything else answer `COULD NOT CHECK: this trial has no answer for <what was asked>` and `This is not the same as "not found".`
@@ -492,7 +492,7 @@ The agent prepares `docs/plan/proof-clean-install.md` with the script below and 
 | 6 | The first request from the guide | A spec to agree to, then the item, then the gates |
 | 7 | Open the game with the mod | The item is there, with its proper name and picture |
 | 8 | Close Claude Code, open it again in the mod | The greeting, and the state of the feature |
-| 9 | Commit, then clone the mod into a second folder and open Claude Code there | It offers the plugin and knows the pin |
+| 9 | Commit, then clone the mod into a second folder and open Claude Code there | The question whether to trust the folder. Then Orbo's greeting with the pin, because the plugin is installed on this computer already. On one without it, `CLAUDE.md` in the mod gives the one command to install it |
 | 10 | Ask Claude to run `javap` on any class | Blocked, with a reason |
 | 11 | Remove the plugin with `/plugin`, then start a new session in the mod | No errors. The mod still builds with its own Gradle wrapper |
 
@@ -576,7 +576,7 @@ claude plugin validate --strict orbo
 
    In `examples/moon-staff`, also run `node ../../orbo/scripts/orbo.mjs gate --full`. All must pass. A `WARN` from `doctor` is fine when it is explained in the pull request.
 6. **Check the plan itself:** every task in steps 1 to 8 is `done`, except T808, which can still wait for its answer. `node docs/plan/plan.mjs check` has no problems.
-7. **Look at the repository as a stranger would:** open the front page on GitHub, read `README.md`, and follow each link. Then run `git ls-files` and look for files from `orbo/evals/results/` and for jars, zips and logs. The one `server.log` of the eval in T803 is allowed. Nothing else is.
+7. **Look at the repository as a stranger would:** open the front page on GitHub, read `README.md`, and follow each link. Then run `git ls-files` and look for files from `orbo/evals/results/` and for jars, zips and logs. Allowed are the one `server.log` of the eval in T803 and the logs written by hand in `orbo/tests/samples/logs/` (T302). Nothing else is.
 8. The owner merges, then tags and pushes: `git tag -a v1.0.0 -m "Orbo 1.0.0"`, `git push origin v1.0.0`. An agent doesn't do this part.
 9. **After the tag**, on one computer: `claude plugin marketplace update seed-and-fable`, then `claude plugin update orbo@seed-and-fable`, then a new session. `claude plugin list` and `orbo doctor` (the row for Orbo's MCP server) both say `1.0.0`.
 

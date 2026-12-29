@@ -103,10 +103,11 @@ java/dev/orbo/scenario/Actor.java            # one creature
 java/dev/orbo/scenario/Cast.java             # what one cast did
 java/dev/orbo/scenario/Hit.java              # record Hit(Actor target, String cause, double amount, boolean cancelled)
 resources/Server/Item/Items/Orbo_Kit_Cost.json
-example.txt                                  # the scenario from step 3, for `orbo test --init`
+example.txt                                  # FirstScenarios, for `orbo test --init`. See below
 ```
 
    The first line of each Java file is `// Orbo scenario kit 1. "orbo test --init" replaces this file, so don't edit it.` T503 copies the Java files into the mod, compiles them and makes the jar. They never go into the release file (T306).
+   `example.txt` starts with `package @@PACKAGE@@;` and holds `public final class FirstScenarios extends Scenarios`. It has to work in a mod without any item, so its one scenario places a `Rock_Stone` and reads it back with `s.check("the block is there", "Rock_Stone", s.block(8, 80, 8))`. The spell from step 3 stands below it in a comment.
 2. **How a run finds the scenarios.** The jar holds `orbo-scenarios.json`, written by T503: `{ "classes": ["dev.example.moon.SpellScenarios"], "only": null, "seconds": 30 }`. `ScenarioPlugin` loads each class with its own class loader and skips those that don't extend `Scenarios` or are abstract. `only` keeps scenarios whose name holds that text, ignoring case.
 3. **What a mod writes:**
 
@@ -202,7 +203,7 @@ In `scenario-kit.test.mjs`. Hytale's classes aren't there, so only `Report` runs
 ### Build
 
 1. **The command.** `name: 'test'`, `order: 75`, `flags: ['init', 'keep']`, `numbers: ['timeout']`, usage `  orbo test [name]             run the scenarios in src/scenario on a real server`. `[name]` runs only scenarios whose name holds that text.
-2. **`orbo test --init`** copies the kit into the mod, at `<config.scenario>/java/dev/orbo/scenario/`. It replaces only files there whose first line starts with `// Orbo scenario kit`. Any other file with one of those names: `SetupError('<path> is not from Orbo, so it was left alone', 'Rename it, then run orbo test --init again')`, and nothing is written. When the folder holds no other Java file, it also writes `<config.scenario>/java/<package>/FirstScenarios.java` from `example.txt`. The package is that of the mod's `Main`, plus `.scenario`, or only `scenarios` for a mod without Java. It prints each path.
+2. **`orbo test --init`** copies the kit into the mod, at `<config.scenario>/java/dev/orbo/scenario/`. It replaces only files there whose first line starts with `// Orbo scenario kit`. Any other file with one of those names: `SetupError('<path> is not from Orbo, so it was left alone', 'Rename it, then run orbo test --init again')`, and nothing is written. When the folder holds no other Java file, it also writes `<config.scenario>/java/<package>/FirstScenarios.java` from `example.txt`, with `@@PACKAGE@@` filled in. The package is that of the mod's `Main`, plus `.scenario`, or only `scenarios` for a mod without Java. It prints each path.
 3. **Export** `runScenarios(mod, { file = null, only = null, keep = false, timeout = 180, say = () => {} })`, which gives `{ state, problems, scenarios, notes, seconds, kept }`. `state` is one of the four gate states. `file` is the packed mod when gate 3 has built it already. Else build and pack it as `bootMod` does (T303, steps 3 to 5), with the same errors.
 4. **Nothing to run.** No `.java` file outside `dev/orbo/scenario/` in the scenario folder: `skipped`, with the note `There are no scenarios yet. Start with: orbo test --init`. The command exits 0 and prints that, never the word `OK`.
 5. **Compile.** In a temporary folder, with the `javac` beside the Java from `requireJava()` (`javac.exe` on Windows):
@@ -211,7 +212,7 @@ In `scenario-kit.test.mjs`. Hytale's classes aren't there, so only `Report` runs
 javac @args.txt
 ```
 
-   `args.txt` holds `--release 25 -encoding UTF-8 -proc:none -nowarn`, `-d`, `-cp` with the engine jar, the packed mod and `.orbo/mods/*.jar`, and all files, each in quotes with `/` between folders. The argument file is needed because Windows limits a command line to about 32,000 characters. Split `-cp` with `path.delimiter`.
+   `args.txt` holds `--release 25 -encoding UTF-8 -proc:none -nowarn`, `-d`, `-cp` with the engine jar, the packed mod and `.orbo/mods/*.jar`, and all files, each in quotes with `/` between folders. `--release` is 25, or the number of the `javac` when that is lower. Only Orbo's own tests meet a lower one, with their stub classes: for a real mod `requireJava()` insists on 25. The argument file is needed because Windows limits a command line to about 32,000 characters. Split `-cp` with `path.delimiter`.
    - No `javac`: `SetupError('This Java has no compiler', 'Install a JDK, not a JRE. orbo setup names one')`.
    - Compile errors become findings: `<path>:<line>: error: <text>` gives `rule: 'scenario'`, `level: 'error'`, the file relative to the mod, and the line. State `fail`.
    - No kit in the mod: a finding, `The scenario kit is missing`, with fix `Run: orbo test --init`.
@@ -248,7 +249,7 @@ FAIL  frost lamp turns on  (1.1 s)
 In `scenario.test.mjs`. The stand-in prints the protocol through its `say` behaviour. Scenario sources in the test import only small stub classes, because there is no Hytale to compile with.
 
 - `readScenarios` on eight hand-written logs, one for each row of step 9 and one with a broken line. Each gives the state and text above.
-- `--init` in a new mod writes six Java files and the example. A second run changes nothing. With an own file called `Actor.java` there, it exits 3 and writes nothing.
+- `--init` in a new mod writes every Java file of the kit and the example. Compare with the folder `orbo/templates/scenario/`, not with a number, because T512 adds a file. A second run changes nothing. With an own file called `Actor.java` there, it exits 3 and writes nothing.
 - A compile error gives the file and line, and no server starts.
 - No scenario folder: exit 0, `no scenarios yet`, and gate 4 is `skipped`.
 - `hang: 'booted'` with `--timeout 3`: exit 1, `never finished`, and no Java is left.
@@ -259,7 +260,7 @@ In `scenario.test.mjs`. The stand-in prints the protocol through its `say` behav
 ### Done when
 
 - [ ] `node --test orbo/tests/scenario.test.mjs` passes
-- [ ] On real 0.8.3: `orbo new`, `orbo test --init`, `orbo test` in an empty folder gives a pass, and changing 25 to 20 in the item gives a fail that names both numbers. Paste both
+- [ ] On real 0.8.3: `orbo new`, `orbo test --init`, `orbo test` in an empty folder gives a pass. Expecting `Rock_Basalt` in `FirstScenarios.java` instead gives a fail that names both blocks. Paste both. A wrong number in an item is for T504
 - [ ] "The orbo command" and "Example scenario" in `docs/spec.md` show the kit's form. The Puppet example goes, and the sentence on simulated players stays
 - [ ] `node check.mjs` passes
 
@@ -267,7 +268,6 @@ In `scenario.test.mjs`. The stand-in prints the protocol through its `say` behav
 
 - `runServer` runs each mod from a copy, so the jar can be deleted afterwards.
 - `mod.config.scenario` can lie anywhere in an adopted mod. Never write `src/scenario` into the code.
-- `example.txt` must work in a mod that has no staff. Let it place a `Rock_Stone`, read it back, and show the spell form in a comment.
 
 ## T504 Prove it: a wrong mana cost is caught
 
@@ -304,7 +304,7 @@ In `scenario.test.mjs`. The stand-in prints the protocol through its `say` behav
 | `no-damage` | `Damage` of `Canary_Bolt` to 0 | `bolt hits what it is aimed at` |
 | `endless-curse` | `Duration` of `Canary_Curse` to 40 | `curse ends` |
 | `stuck-altar` | the `Changes` lead from `default` to `default` | `altar lights up` |
-| `blocked-world` | a scenario that sleeps on the world thread for good | `never finished` or `took longer than` |
+| `blocked-world` | a scenario that sleeps on the world thread for good | `threw TimeoutException`, after the 10 seconds from T502 |
 | `unknown-role` | a scenario that spawns `Orbo_No_Such_Role` | `Orbo_No_Such_Role` |
 
    Gates 1 and 3 find nothing in each of them. That is the point: only gate 4 sees the mistake. When lint does notice one, change the break until only gate 4 does.
@@ -682,7 +682,7 @@ In `adopt.test.mjs`. Each fixture is written by the test with `put`, in a folder
 | --- | --- |
 | Story | As a modder with a mod that players already use, I want Orbo to join it on my terms, so that it helps with the next feature without breaking what works |
 | Spec | Skills; Rules for writing the skills; Three ways to start |
-| Needs | T401, T508, T510 |
+| Needs | T401, T508, T510, T513, T514 |
 | Owns | `orbo/skills/adopt-mod/` |
 | Edits | none |
 | Size | M |
@@ -710,7 +710,10 @@ In `adopt.test.mjs`. Each fixture is written by the test with `put`, in a folder
    - `gradle.properties`: `hytale_version`, `patchline`, `orbo_version`. For a mod without Gradle this file is new and holds only these lines. The version is the one the mod is built for, not the newest. A move to a newer one is `/orbo:bump-engine`, later, on its own branch.
    - `.orbo/config.json`: as the report prints it.
    - `.claude/settings.json`: as T513 describes. When the file exists, add keys and keep all others.
-   - `.gitignore`: `.orbo/runs/`, `.orbo/mods/` and `.claude/settings.local.json`, when they are missing.
+   - `.gitignore`: `.orbo/runs/`, `.orbo/mods/`, `.orbo/worlds/` and `.claude/settings.local.json`, when they are missing.
+   - `.gitattributes`: the lines from T513, when they are missing.
+   - `.github/workflows/check.yml` from T514, when the repository is on GitHub. It is a new file beside any that are there. Ask about it on its own, because it uses the owner's build minutes.
+   - `.orbo/evidence/<branch>.json`: a green gate writes it.
    - `CLAUDE.md`: when it exists, add one section `## Orbo` with the commands, at most 15 lines. Never rewrite the rest.
    - `.orbo/baseline.json`: written by step 7.
 5. **Fit in.** Follow the mod's own folders, names, package style and formatting, also when Orbo's template does it differently. No `core` package: put new rules into a class without Hytale imports, in the mod's own place. Moving to Orbo's layout is a separate change that the person asks for.
@@ -841,7 +844,7 @@ In `baseline.test.mjs`, on the stand-in, with a mod that has two wrong reference
 | Spec | Three ways to start; Saved data; To settle next; What each gate checks |
 | Needs | T220, T303 |
 | Owns | `orbo/scripts/lib/rules/released-names.mjs`, `orbo/tests/samples/lint/released-names/`, `orbo/tests/real/missing-names.mjs` |
-| Edits | `orbo/tests/lint.test.mjs` (the sample runner turns a `released/` folder into a Git tag) |
+| Edits | `orbo/tests/lint.test.mjs` (the sample runner turns a `released/` folder into a Git tag), `orbo/scripts/lib/tools.mjs` (adds `universe` to `SERVER_OPTIONS`), `orbo/tests/doctor-server.test.mjs` (the number of options) |
 | Size | L |
 | Proof | real Hytale |
 | Status | todo |
@@ -922,7 +925,7 @@ In `lint.test.mjs`, each in its own small repository: tags `v1.9.0` and `v1.10.0
 | --- | --- |
 | Story | As a player, I want my old world to open after an update with my things still in it, so that updating a mod is never a risk |
 | Spec | Three ways to start; What each gate checks; Saved data; Evidence |
-| Needs | T503, T511 |
+| Needs | T503, T511, T514 |
 | Owns | `orbo/scripts/lib/worlds.mjs`, `orbo/tests/worlds.test.mjs`, `orbo/tests/real/old-worlds.mjs` |
 | Edits | `orbo/scripts/lib/gates.mjs` (gate 3 opens the last saved world), `orbo/scripts/commands/test.mjs` (adds `--save-world`), `orbo/scripts/lib/scenario.mjs` (exports the part that compiles the kit), `orbo/templates/scenario/` (adds `Worlds.java`, and one line in `ScenarioPlugin.java` that starts it) |
 | Size | L |
@@ -1093,9 +1096,9 @@ In `team.test.mjs`:
 | --- | --- |
 | Story | As someone who reviews a teammate's change, I want the simple mistakes found before I open it, on Windows and on a Mac, so that I can spend my time on whether it is fun |
 | Spec | Working as a team; What each gate checks; Evidence |
-| Needs | T309, T510, T513 |
+| Needs | T309, T503, T510, T513 |
 | Owns | `orbo/tests/mod-ci.test.mjs` |
-| Edits | `orbo/templates/mod/.github/` (new, with `workflows/check.yml`), `orbo/tests/template.test.mjs` (one more file in the list), `orbo/scripts/commands/gate.mjs` (adds `--no-game` and `--check-evidence`) |
+| Edits | `orbo/templates/mod/.github/` (new, with `workflows/check.yml`), `orbo/tests/template.test.mjs` (one more file in the list), `orbo/scripts/commands/gate.mjs` (adds `--no-game` and `--check-evidence`), `orbo/scripts/lib/lint.mjs` (the two reasons get a `code`), `orbo/scripts/lib/gates.mjs` (keeps the `code` beside the note) |
 | Size | M |
 | Proof | stand-in |
 | Status | todo |
@@ -1172,7 +1175,7 @@ In `mod-ci.test.mjs`:
 - `--check-evidence`: one test per row of step 2. After changing one letter in an item, row 1 becomes row 3 and names `asset`.
 - The workflow, read as text: both systems, `fetch-depth: 0`, `contents: read`, no `pull_request_target`, no `cache`, no `secrets.`. Each `orbo.mjs` command in it is one that `orbo help` lists, and each option is one that the command knows.
 - The `sed` line gives `0.7.0` for a file with Windows line ends. Run it where `bash` exists.
-- The command list of the workflow, run one after the other in a new mod on the stand-in, passes. So the file is tried without GitHub.
+- The commands of the job `gates-1-and-2`, run one after the other in a new mod on the stand-in, pass. The one of the job `evidence` exits 1 there with `No evidence is committed yet`, and 0 after a green gate. So the file is tried without GitHub.
 
 ### Done when
 
@@ -1250,7 +1253,7 @@ Not shared yet: 3 changed files and 1 commit. A teammate can't see them.
    Then one sentence for Claude: `If the person here is not the owner, ask before you change what is already done.` Orbo doesn't compare names with the computer's user or Git's settings, and doesn't guess who is there.
    - When both messages together pass 9,000 characters, cut the list of open checks first.
    - After compaction the same lines come again.
-8. **`orbo context --text`** prints the same for a person, without the lines meant for Claude, and works in any terminal. Add to the usage line: `  orbo context --text          what we are building, whose turn it is, what is open`. Outside a mod it exits 3 with the message of `loadMod`, and without an active spec it lists the open ones.
+8. **`orbo context --text`** prints the same for a person, without the lines meant for Claude, and works in any terminal. The command stays hidden and gets no usage line: the help text is tested letter by letter (T102). Describe `--text` in the spec, in "Working as a team", and in the mod's own `CLAUDE.md` through `orbo/README.md`. Outside a mod it exits 3 with the message of `loadMod`, and without an active spec it lists the open ones.
 9. **Working alone:** one person can hold every role. When owner, reviewer and tester are the same name or only the owner is named, the reviewer's line becomes `ask the mod-reviewer agent to read the change`.
 10. **An adopted mod** without `docs/specs/` gets none of these lines, and no advice to make the folder. `feature` (T404) does that with the first feature.
 
@@ -1284,9 +1287,9 @@ In `handover.test.mjs`, with specs, runs and Git repositories made by the test:
 | --- | --- |
 | Story | As the owner of Orbo, I want somebody who wasn't there to add a feature to an existing mod from a clean clone, so that "it works for a team" is something I have seen |
 | Spec | Working as a team; Three ways to start; Build order for the harness; How sure each part is |
-| Needs | T504, T506, T507, T509, T512, T513, T514, T515 |
+| Needs | T408, T504, T506, T507, T509, T512, T513, T514, T515 |
 | Owns | `docs/plan/proof-second-person.md` |
-| Edits | none |
+| Edits | `orbo/.claude-plugin/plugin.json`, `orbo/package.json` and `orbo/server/index.mjs` (the trial version from step 2) |
 | Size | M |
 | Proof | person |
 | Status | todo |
@@ -1294,7 +1297,8 @@ In `handover.test.mjs`, with specs, runs and Git repositories made by the test:
 ### Build
 
 1. Write `docs/plan/proof-second-person.md`, a script in plain words. The second person has not used Orbo before. They need a computer with Hytale, Git, a JDK, Node and Claude Code. A Windows computer is best, because the first person used a Mac. With nobody at hand, the owner does it on a second computer, and the file says `not a second person`.
-2. **Preparation by the first person** (30 minutes). Take a small mod that Orbo did **not** make: own layout, already playable, own work or with a licence that allows changes. Push a copy to a private repository. The owner chooses and creates it.
+2. **A trial version first.** The mod has to pin a version that has the parts of step 5. In a pull request of its own, change `0.6.0` to `0.7.0-beta.1` in the places that T517 lists in step 1, with the paragraph `**Step 5 is built** as Orbo 0.7.0-beta.1.` and the sentence that a second person tries it now. The owner merges it, tags `v0.7.0-beta.1` and pushes the tag. `check.mjs` accepts such a version.
+   **Then the preparation by the first person** (30 minutes). Take a small mod that Orbo did **not** make: own layout, already playable, own work or with a licence that allows changes. Push a copy to a private repository. The owner chooses and creates it.
    - Run `/orbo:adopt-mod`, merge the result, tag it `v1.0.0`, and save its world with `orbo test --save-world`.
    - Write the spec of one small feature: "a second item that costs 15 mana and heals 10 health", with `Owner:` the second person, `Reviewer:` the first, two scenario checks and one client check.
 3. **The second person's script.** Each step says what to type, what should appear, and a line `What happened:` to fill in. Nobody helps. A question that the script doesn't answer is a finding, written down with the minute it came up.
@@ -1334,7 +1338,7 @@ In `handover.test.mjs`, with specs, runs and Git repositories made by the test:
 
 - A builder can prepare all of it, but only people can do steps 9 and 4. Until then the Status stays `doing`.
 - Two people with two versions of Hytale is a real result, not a broken test. The doctor has to say so.
-- Orbo needs a tag that the mod can pin. Use the newest one that exists. The final version comes with T517, so the script says which one was used.
+- The mod can't pin 0.6.0: that version has no `adopt-mod` and no `--no-game`. That is what the trial version in step 2 is for. The final one comes with T517.
 
 ## T517 Close step 5 as 0.7.0
 
@@ -1351,7 +1355,7 @@ In `handover.test.mjs`, with specs, runs and Git repositories made by the test:
 
 ### Build
 
-1. **Find the places:** `grep -rn "0\.6\.0" orbo docs/spec.md README.md CONTRIBUTING.md`. Change each to `0.7.0`:
+1. **Find the places:** `grep -rn "0\.7\.0-beta\|0\.6\.0" orbo docs/spec.md README.md`. T516 changed them to `0.7.0-beta.1`. Change each to `0.7.0`:
 
 | File | Where |
 | --- | --- |
@@ -1361,7 +1365,7 @@ In `handover.test.mjs`, with specs, runs and Git repositories made by the test:
 | `docs/spec.md` | the printed manifest under "Manifest" |
 | `docs/spec.md` | the "is built" paragraph, step 2 |
 
-2. **`docs/spec.md`, "Build order for the harness":** a new paragraph before the one about step 4. It starts `**Step 5 is built** as Orbo 0.7.0.` `check.mjs` reads the version from the first such sentence. Say what it adds (gate 4, three agents, `adopt-mod`, the baseline, released names, old worlds, team settings), what a second person did and on which systems, and what is still open.
+2. **`docs/spec.md`, "Build order for the harness":** rewrite the paragraph that T516 put before the one about step 4. It starts `**Step 5 is built** as Orbo 0.7.0.` `check.mjs` reads the version from the first such sentence. Say what it adds (gate 4, three agents, `adopt-mod`, the baseline, released names, old worlds, team settings), what a second person did and on which systems, and what is still open.
 3. **`docs/spec.md`, other places.** Most were changed by the tasks. Look at each one:
 
 | Section | Must say now |

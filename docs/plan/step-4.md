@@ -113,7 +113,7 @@ OK     rule java          12 names
 | --- | --- |
 | Story | As a modder who knows a little Java, I want Claude to put code on the right thread and in the right event, so that my plugin doesn't crash a world in front of players |
 | Spec | Plugin lifecycle; Threads and the entity store; Choosing an event route; Custom event pattern; Update 8 traps; Skills |
-| Needs | T401 |
+| Needs | T305, T401 |
 | Owns | `orbo/skills/java-core/` |
 | Edits | none |
 | Size | M |
@@ -205,7 +205,7 @@ OK     rule java          12 names
 | --- | --- |
 | Story | As a modder who can't write Java, I want Claude to build my spell from JSON and get cost, charge, hit and slow right, so that I have something to cast on the first evening |
 | Spec | Fantasy content and the systems behind it; Skills; Update 8 traps |
-| Needs | T401 |
+| Needs | T303, T305, T401 |
 | Owns | `orbo/skills/items-and-spells/` |
 | Edits | none |
 | Size | L |
@@ -321,7 +321,7 @@ Item  -> Interactions.Primary  -> RootInteraction (cooldown, new click)
 | --- | --- |
 | Story | As a modder with an idea, I want Claude to ask the few questions that matter and then build the smallest piece I can play, so that I see my idea in the game before I lose interest |
 | Spec | How a feature moves through the harness; Fantasy content and the systems behind it; Feature spec template; Skills; Working as a team |
-| Needs | T304, T310, T401 |
+| Needs | T304, T305, T310, T401 |
 | Owns | `orbo/skills/feature/` |
 | Edits | `orbo/templates/mod/docs/specs/` (wording of the template) |
 | Size | M |
@@ -421,7 +421,7 @@ Item  -> Interactions.Primary  -> RootInteraction (cooldown, new click)
    2. Say what the gates did not see. No gate looks at the screen, hears a sound or feels the timing.
    3. Write the client checklist from the spec's `- [ ] Client:` lines: one row per check, with what to type and what to see. Ask for what they saw. "Does it work?" isn't a check.
    4. Put the build where the game finds it (step 5). Wait for the person's answers.
-   5. Everything right: `orbo gate --sign "<name>"`, with the name they choose for a file that others can read.
+   5. Everything right: ask the person to run `orbo gate --sign "<name>"` in their own terminal, with a name they choose for a file that others can read. Claude can't sign: the command refuses without a terminal.
 4. **Finding a bug.** The order is the point, because Claude likes to fix first:
    1. Write down what was expected, what happened, and in which build. Is the zip in the game newer than the last change?
    2. Read the log before the code: `orbo boot` for the test server, or the world's own log (step 6).
@@ -500,7 +500,7 @@ Item  -> Interactions.Primary  -> RootInteraction (cooldown, new click)
 | --- | --- |
 | Story | As someone who has never made a mod, I want to type one command and end up with a mod that already loads in Hytale, so that my first problem is my idea and not my setup |
 | Spec | Three ways to start; Skills; Mod repository; Setup and minimum versions |
-| Needs | T305, T404 |
+| Needs | T305, T309, T404 |
 | Owns | `orbo/skills/new-mod/` |
 | Edits | none |
 | Size | S |
@@ -617,7 +617,7 @@ items.Moon_Staff.name=Moon Staff
 ```
 
 4. **Borrowed looks.** The model, texture, icon, particles, sounds and animations belong to vanilla and are only named. T612 replaces them. Everything else is our own. Don't copy a vanilla file into the example.
-5. **Run the gates:** `orbo lint`, `orbo boot`, `orbo boot --validate`, `orbo gate --full`, `orbo pack`. Expect no finding that names the mod, and gate 4 skipped with its reason until T503 exists. Commit `.orbo/evidence/<branch>.json`. Don't commit the zip.
+5. **Run the gates:** `orbo lint`, `orbo boot`, `orbo boot --validate`, `orbo gate --full`, `orbo pack`. Expect no finding that names the mod, gate 4 skipped with its reason until T503 exists, and `WAIT` as the last line of the gate, because nobody has signed yet. There is no evidence file before that. Don't commit the zip.
 6. **Hand it to the owner** with the list below, already filled in with the full path of the zip. The owner puts the zip in `UserData/Mods` in their Hytale folder, makes a new world, and switches the pack on in the New World menu under Options ([asset packs](https://docs.hytale.com/creating-content/asset-packs/)).
 
 | No. | Do | See |
@@ -635,7 +635,7 @@ items.Moon_Staff.name=Moon Staff
 | 11 | Open the Arcane Bench, last tab | The recipe: 4 silver bars, 8 ice essence, 2 sticks |
 | 12 | With a second player, if one is at hand | They see and hear both casts |
 
-7. **Record the answer.** When 1 to 11 are right, run `orbo gate --sign "<name>"` with the name the owner chooses for a public file. Number 12 may stay open: write "not tried" in the spec.
+7. **Record the answer.** When 1 to 11 are right, the owner runs `orbo gate --sign "<name>"` in their own terminal, with a name they choose for a public file. An agent can't. That writes `.orbo/evidence/<branch>.json`. Commit it. Number 12 may stay open: write "not tried" in the spec.
 8. **When something is wrong,** change the file in this table, run the gates and hand over again:
 
 | Seen | Look at |

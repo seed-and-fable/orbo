@@ -166,7 +166,7 @@ In `commands.test.mjs`. Only tests that need an engine build one.
 | `reallocate` | `0` | `SEVERE` lines from `SERR` that say `Reallocate: 131072 to 1179648` |
 | `delay` | `0` | Milliseconds to wait just before `Booted!` |
 | `hang` | `null` | `'setup'`, `'booted'` or `'stopping'`: stay there for good. `'stopping'` hangs after the `Shutting down...` line and ignores a polite request to stop |
-| `child` | `false` | Start a second Java process that sleeps for 10 minutes, so a test can prove the whole tree is stopped |
+| `child` | `false` | Start a second Java process that sleeps for 10 minutes, so a test can prove the whole tree is stopped. Print `STANDIN child <process id>` on standard output |
 | `crash` | `[]` | `{ mod, phase, message, at }`, with `phase` `'load'`, `'setup'` or `'start'` and `at` such as `'dev.example.Moon.setup(Moon.java:12)'` |
 | `assets` | `[]` | Problems from step 7 |
 | `say` | `[]` | `{ mod, phase, stream, text }`: what a plugin prints. `phase` is `'setup'`, `'start'` or `'booted'`, `stream` is `'out'` or `'err'` |
@@ -204,9 +204,9 @@ In `commands.test.mjs`. Only tests that need an engine build one.
 
 | Case | Exit | Reason in the shutdown line |
 | --- | --- | --- |
-| Unknown option | 1 | none: only the Java error on standard error |
+| Unknown option | 1 | none: only `joptsimple.UnrecognizedOptionException: <name> is not a recognized option` on standard error, without dashes in `<name>` |
 | `--version`, `--help` | 0 | none |
-| `--generate-asset-schema` without assets, or any run without assets | 7 | `client.disconnection.shutdownReason.missingAssets.failedToLoad` |
+| `--generate-asset-schema` without assets, or any run without assets. "Without" means no `--assets`, no such file, or an empty one | 7 | `client.disconnection.shutdownReason.missingAssets.failedToLoad` |
 | `--generate-asset-schema` | 0 | `client.disconnection.shutdownReason.shutdown.schemaGenerated` |
 | A plugin can't load or crashes in `setup()`, without `--ignore-broken-mods` | 9 | `client.disconnection.shutdownReason.pluginError.detail` |
 | `--validate-assets` with a failed asset | 6 | no shutdown line at all |
@@ -226,7 +226,7 @@ In `commands.test.mjs`. Only tests that need an engine build one.
 In `standin.test.mjs`, each starting the jar directly with `spawn`:
 
 - One test per row of the table in step 8, checking the exit code and the reason.
-- One test per `kind`, once as a zip and once as a folder, checking the path form and that only the zip exits 6.
+- One test per `kind`, once as a zip and once as a folder, checking the path form. For `value`, `reference`, `file` and `parent`, the zip exits 6 and the folder doesn't. For `text`, `key` and `name`, neither does.
 - A folder pack with a failed asset and no `--boot-command`: still running after `Booted!`. Kill it in `t.after`.
 - `noise: 700` prints 700 entries with `WARN` or `SEVERE`, and the exit code is still 0.
 - Streams: no `SEVERE` on standard output, no `INFO` on standard error.
@@ -328,7 +328,7 @@ In `mod.test.mjs`, with `put` and `temp` from the fixtures. No Java needed.
 | Spec | The orbo command; How Orbo tests itself; Setup and minimum versions |
 | Needs | T101, T103 |
 | Owns | `orbo/scripts/lib/doctor.mjs`, `orbo/scripts/lib/tools.mjs`, `orbo/tests/doctor-server.test.mjs` |
-| Edits | `orbo/tests/fixtures.mjs` (adds stub classes and one asset for the known answers), `orbo/tests/orbo.test.mjs` (the text of the API lookup row, and the file count in the big zip test) |
+| Edits | `orbo/tests/fixtures.mjs` (adds stub classes and one asset for the known answers. `engineJarBytes` and `world` take `omit`, a list of `Class#member` to leave out of the stubs), `orbo/tests/orbo.test.mjs` (the text of the API lookup row, and the file count in the big zip test) |
 | Size | M |
 | Proof | real Hytale |
 | Status | todo |
@@ -635,7 +635,7 @@ In `files.test.mjs`. Use only the made-up user names `sam` and `c` in paths, bec
 | Spec | Build order for the harness; How sure each part is; The orbo command; Manifest |
 | Needs | T101, T102, T103, T104, T105, T107, T108 |
 | Owns | none |
-| Edits | `orbo/.claude-plugin/plugin.json` (version), `orbo/package.json` (version), `orbo/server/index.mjs` (version), `orbo/README.md` (what has been tested, and the install line), `README.md` (the install line), `.claude-plugin/marketplace.json` (name and description) |
+| Edits | `orbo/.claude-plugin/plugin.json` (version), `orbo/package.json` (version), `orbo/server/index.mjs` (version), `orbo/README.md` (what has been tested, and the install line), `README.md` (the install line), `.claude-plugin/marketplace.json` (name and description), `orbo/tests/standin/` (only what step 9 proves wrong) |
 | Size | S |
 | Proof | real Hytale |
 | Status | todo |

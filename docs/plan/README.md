@@ -102,7 +102,7 @@ These settle questions the spec leaves open. Each is in the spec too, where it c
 | --- | --- | --- |
 | Send the five questions to Hypixel Studios. They are written, and nothing waits for the answer | Any time | T808 |
 | Run Orbo on a Windows computer with Hytale: 30 minutes, then 45 | Step 1, and again at step 8 | T106, T806 |
-| Tag and push each version after its closing task is merged. New mods pin the tag, so `v0.7.0` has to exist before anyone uses it | The end of each step | T109, T220, T314, T408, T517, T613, T711, T807 |
+| Tag and push each version after its closing task is merged. New mods pin the tag, so `v0.7.0` has to exist before anyone uses it. The trial with a second person needs `v0.7.0-beta.1` | The end of each step | T109, T220, T314, T408, T516, T517, T613, T711, T807 |
 | Remove the old marketplace name on your computer and install again: it changes from `orbo-dev` to `seed-and-fable` | The end of step 1 | T109 |
 | Install Gradle 9.1 or later (`brew install gradle` on a Mac) | Before step 3 ends | T307, T314 |
 | Look at the canary mod in the game once. The release doesn't wait for it | Step 3 | T314 |

@@ -43,4 +43,4 @@ Claude can write, test and review. A person owns every merge.
 
 1. Raise the version in `orbo/.claude-plugin/plugin.json`, `orbo/package.json`, `orbo/server/index.mjs` and the spec. The check fails if they differ.
 2. Run `orbo doctor` on one Windows and one Mac computer with Hytale installed.
-3. Merge, then tag it: `git tag -a v0.4.0 -m "Orbo 0.4.0"`.
+3. Merge, then tag it: `git tag -a v<version> -m "Orbo <version>"`.

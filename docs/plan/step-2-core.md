@@ -424,7 +424,7 @@ Samples for `schema`, on the types from T203:
    - **`abs`** is a getter. Some rules open the file themselves to read its first bytes. The getter writes the bytes to one file in the temporary folder, `current` plus the ending, and returns its path. Rules run one file at a time, so the next call may overwrite it. All 18,244 images and sounds took 2.5 seconds this way.
    - `read(file)` for `runRules` takes the bytes from the archive, without the detour.
    - Remove the temporary folder in `finally`, also after an error.
-4. **The game object** is an empty one: `has` gives false, `actual` and `pathOf` give `null`, `ids` an empty set, `list` an empty list, `read` throws. Everything is in the mod already. With the real game, the `names` rule would report that all 25,000 assets replace themselves.
+4. **The game object** is an empty one: `has` gives false, `actual` and `pathOf` give `null`, `ids` an empty set, `list` an empty list, `read` throws. Everything is in the mod already. One exception: paths under `Cosmetics/` are no assets of a mod, so `has` and `read` answer them from the archive. With the real game, the `names` rule would report that all 25,000 assets replace themselves.
 5. Call `runRules` with `quick: true`. This task proves the checks that look at one file. `--whole` also runs each `checkMod`, prints its counts, and never fails because of them: vanilla holds 127 pairs of assets with one name, most of them particles.
 6. **Known gaps.** `schema-gaps.json` has two lists. `gaps` changes what lint says to everybody (T205). `vanilla` is only for this script: places where Hytale's own file is wrong and the rule is right.
 
@@ -515,7 +515,7 @@ There is no automatic test, because this needs the game. Do these by hand and pa
 | `hytaleParent: { type }` | the asset this one inherits from |
 | `hytaleCommonAsset: { requiredRoots, requiredExtension, isUIAsset }` | a file under `Common/` |
 | `hytaleCustomAssetRef: "Instance"` | a folder under `Server/Instances/` that holds `instance.bson` |
-| `hytaleCosmeticAsset: "GradientSets"` | an `Id` in `Cosmetics/CharacterCreator/GradientSets.json` |
+| `hytaleCosmeticAsset: "GradientSets"` | an `Id` in `Cosmetics/CharacterCreator/GradientSets.json`, read with `ctx.game.read` |
 
    Skip any other value of the last two, and a type for which `folderFor` gives `null`. On 0.8.3 all 89 types under `hytaleAssetRef` have a folder. Some `hytaleParent` types, such as `ConditionAsset`, don't: name both limits in the rule's first comment.
 2. **Which names exist.** Export `namesOf(ctx, type)`, because T221 uses it too. Build the answer once per run and type, in a `WeakMap` with `ctx.mod` as the key. For type `T` with `const { path, extension, builtIn, namedBy } = folderFor(T)`:

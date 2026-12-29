@@ -663,7 +663,7 @@ Samples with `gradle.properties`, a `.orbo/config.json` with a tiny budget, and 
 | --- | --- |
 | Story | As a modder, I want a mistake pointed out the moment Claude writes it, so that it is fixed before anything is built on top |
 | Spec | Hooks; Tool servers; The orbo command |
-| Needs | T109, T205, T207 |
+| Needs | T109, T205, T207, T213 |
 | Owns | `orbo/tests/lint-hook.test.mjs` |
 | Edits | `orbo/scripts/commands/lint.mjs` (adds `--hook`), `orbo/hooks/hooks.json` (adds `PostToolUse`), `orbo/server/index.mjs` (adds the `lint` tool), `orbo/tests/orbo.test.mjs` (the number of tools in the server test, 7 to 8) |
 | Size | M |
@@ -827,7 +827,7 @@ Samples with a `game/` folder of your own files: one world structure, one instan
 | Spec | Build order for the harness; How sure each part is; The orbo command; Manifest; Plugin architecture; Tool servers |
 | Needs | T109, T206, T208, T209, T210, T211, T212, T213, T214, T215, T216, T217, T218, T219, T221 |
 | Owns | none |
-| Edits | `orbo/.claude-plugin/plugin.json` (version), `orbo/package.json` (version), `orbo/server/index.mjs` (version), `orbo/README.md` (what this version has, the command list, what has been tested) |
+| Edits | `orbo/.claude-plugin/plugin.json` (version), `orbo/package.json` (version), `orbo/server/index.mjs` (version), `orbo/README.md` (what this version has, the command list, what has been tested), `orbo/scripts/lib/rules/` and `orbo/tests/samples/lint/` and `orbo/scripts/lib/schema-gaps.json` (only to correct a wrong error found in step 7) |
 | Size | S |
 | Proof | real Hytale |
 | Status | todo |

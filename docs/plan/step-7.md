@@ -65,7 +65,7 @@ T701 to T705 can run side by side, because each owns one skill folder. T706, T70
 
 - `node orbo/tests/real/skill-facts.mjs --only persistence` exits 0.
 - One scratch class compiles against the synced jar and holds every sample. A `main` in it saves version 1, loads it as version 2 with a renamed field, and prints both. Paste the output.
-- One boot with a plugin that puts both kinds of component on a creature, `--universe <folder>` and a second start with the same folder: the one with an id is there, the one without is gone. This is the claim the skill rests on. If it isn't so, correct the skill and [engine facts](engine-facts.md).
+- One boot with a plugin that puts both kinds of component on a creature, `--universe <folder>` and a second start with the same folder: the one with an id is there, the one without is gone. This is the claim the skill rests on. If it isn't so, correct the skill and [engine facts](engine-facts.md). First get a control to pass: the same creature, with a vanilla component changed on it, must be back after the restart. An earlier try failed at that. When no control passes in an hour, the skill says "could not check on 0.8.3" at this claim, and that ticks the box below.
 - Try it once in a fresh `claude -p --plugin-dir orbo` session: "Remember how many monsters each player has killed." Expect a component with id and codec, a version, and a test that loads an old sample.
 
 ### Done when
@@ -395,7 +395,7 @@ grid.getChunkSectionReferenceAtBlockAsync(x, y, z).thenAccept(section -> world.e
    - Both games at hand, which works for release beside pre-release: for each vanilla file that the mod inherits from or replaces, compare the bytes. Different: **warning**, `Template_Predator changed in 0.9.0, and Moon_Fox inherits from it`.
    - For an NPC role with `Reference`, say more. A template's `Parameters` hold a `Value` each. Those are defaults too, and no schema knows them. A `Value` that differs, for a parameter the role doesn't set in `Modify`: **warning** at the role's `Modify`, `HitInterruptEnabled is not set here, and Template_Predator changed it from false to true`. Update 8 did exactly this to five templates.
    - Save nothing from either game.
-9. **Check F, the rest.** `ServerVersion` leaves out `to` (`inRange` from `pack.mjs`): **warning**, with the new range as the fix, `>=0.9.0-pre.2 <0.10.0`. Each entry under `Dependencies` outside `Hytale`: a note, `Ask Other:Mod whether it runs on 0.9.0`. Orbo's skills: `checkFacts(readFacts(<plugin root>), { engine: to })`. Wrong ones give one note per skill: `Orbo's skill java-core names 2 things that are gone in 0.9.0: ... Don't follow those lines`.
+9. **Check F, the rest.** `ServerVersion` leaves out `to` (`inRange` from `rules/manifest.mjs`): **warning**, with the new range as the fix, `>=0.9.0-pre.2 <0.10.0`. Each entry under `Dependencies` outside `Hytale`: a note, `Ask Other:Mod whether it runs on 0.9.0`. Orbo's skills: `checkFacts(readFacts(<plugin root>), { engine: to })`. Wrong ones give one note per skill: `Orbo's skill java-core names 2 things that are gone in 0.9.0: ... Don't follow those lines`.
 10. **The result.**
 
 ```js
@@ -434,7 +434,7 @@ In `bump.test.mjs`, with two stand-in jars (`0.8.3` and `0.9.0`), two small sche
 - A default that changes: a warning for the file that leaves it out, none for the file that sets it, none under a `Parent`.
 - No schemas for `to`, and no game for `to`: `unchecked` with the reasons, exit 3, never `Nothing in this mod breaks`.
 - A vanilla parent whose bytes differ: the warning names both. A template with one changed parameter `Value`: a warning for the role that leaves it out, none for the role that sets it.
-- After a run with an unsynced `to`, `orbo config` still has the old engine. The mod's fingerprint is unchanged.
+- After a run with an unsynced `to`, the saved options file in `ORBO_DATA` still has the old engine. Read the file: `orbo config` without an option is a usage error. The mod's fingerprint is unchanged.
 - No engine for `to` and no network: exit 3, with the message from `sync`.
 
 ### Done when
@@ -468,7 +468,7 @@ In `bump.test.mjs`, with two stand-in jars (`0.8.3` and `0.9.0`), two small sche
 1. **Files:** `SKILL.md`, `facts.json`, `references/fix-order.md`. Shape: [a skill](contracts.md#a-skill), with `disable-model-invocation: true`, because it changes the pin. `argument-hint: "[version]"`.
 2. **Decide first, with the person:**
    - A release or a pre-release? A pre-release is for finding out what is coming. Do it on a branch and don't publish from it.
-   - Is everything green today? Run `orbo gate --full` on the old version. Red things get fixed, or noted as "red before the move", or nobody can tell later which break came from Hytale.
+   - Is everything green today? Run `orbo gate --full` on the old version. Red things get fixed, or noted as "red before the move", or nobody can tell later which break came from Hytale. Often the launcher has already replaced the game. Then schemas, vanilla names and boots of the old version can't be checked any more: fix what the gates still find, look whether `.orbo/evidence/` holds a green run for exactly these files, and write down "not known" when it doesn't.
    - Is anybody else working on the mod? Everyone needs the same version, so the move is one branch with nothing else in it, merged on one day. Say it to the others before starting.
    - Copy any test world that should survive. Worlds opened by a newer version don't go back.
 3. **Read what changed** before touching anything: `orbo bump <version>`, then Hytale's patch notes for that version, opened at that moment. [Release docs](https://docs.hytale.com/) and [pre-release docs](https://pre-release.docs.hytale.com/) are two sites. Note what the command could not check and why. If it says that the game of the new version isn't installed, stop and let the person switch the launcher: without it, vanilla names and schemas stay unknown.
@@ -498,7 +498,7 @@ In `bump.test.mjs`, with two stand-in jars (`0.8.3` and `0.9.0`), two small sche
 
 - `node check.mjs` passes: `disable-model-invocation` is there, and the stamp fits.
 - Walk through it once in an interactive session on a copy of `examples/moon-staff/`, from a pin of 0.8.2 to 0.8.3, or the two newest releases at that time. Both are on Hytale's Maven. Paste the list of steps with their results.
-- Break one thing before the walk: give the copy a field that lint refuses. The skill must find it in "Is everything green today?", not at the end.
+- Break one thing before the walk: give the copy a model with 300 nodes, which lint refuses without schemas or a game. "Could not check" for the rest is expected there. The skill must find the model in "Is everything green today?", not at the end.
 
 ### Done when
 
@@ -541,7 +541,7 @@ checkRelease(mod, packed)   // → { ok, problems: Finding[], unchecked, notes, 
 | Changes that aren't committed | error | `3 files are not committed, so the tag would not hold this build` | `Commit them first` |
 | `Version` isn't `a.b.c`, or `a.b.c-word` | error | `"1.0" is not a full version` | `Write 1.0.0` |
 | A tag `v<Version>` exists on another commit | error | `v0.2.0 is already released` | `Raise Version in manifest.json` |
-| `Version` isn't higher than the newest `v*` tag | error | `0.1.0 is not higher than 0.2.0, the last release` | the same |
+| `Version` isn't higher than the newest `v*` tag. A tag on this same commit doesn't count | error | `0.1.0 is not higher than 0.2.0, the last release` | the same |
 | `ServerVersion` isn't one engine line, such as `>=0.8.0 <0.9.0` | error | `ServerVersion covers more than one Hytale version` | `Set it to ">=0.8.0 <0.9.0"`, from the pin |
 | The pin is a pre-release | error | `This mod is built for a pre-release` | `Move to a release first: /orbo:bump-engine` |
 | No `CHANGELOG.md`, or no heading `## <Version>` in it with text below | error | `CHANGELOG.md says nothing about 0.2.0` | `Write what players will notice` |

@@ -48,6 +48,7 @@ java -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dorbo.run=<name of the run
 | `timeout` milliseconds passed, and `stopTree` was called | `null` | `true` |
 | Java couldn't be started | throw `SetupError('Could not start Java: <code>', 'Run orbo doctor')` | |
 
+   `limit` is `timeout` in whole seconds, for the message after a time limit. `seconds` also holds the time that stopping took.
    Wait for the `close` event, not `exit`, because lines still arrive after `exit`. After `stopTree`, wait at most 5 seconds for `close`, then go on. Then remove the run folder with `fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })`. Windows holds files for a moment after a process ends. If it still fails, leave the folder and carry on: step 9 tries again next time. `seconds` has one decimal.
 9. **Nothing may stay behind, even when Orbo itself is killed.**
    - While a server runs, handle `SIGINT`, `SIGTERM` and, except on Windows, `SIGHUP`: stop the tree, remove the folder, remove the handlers, then send the same signal to the own process again. A detached child doesn't get the Ctrl+C from the terminal, so this is needed. An `exit` handler does the same work without the signal.
@@ -146,7 +147,7 @@ In `server.test.mjs`, with the stand-in from T103. Set `ORBO_DATA` to a temporar
 | The id is in no `- <id> from path`, `Loaded pack` or `Enabled plugin` line, and nothing else gave an error | `The server never found this mod` | `Run orbo pack and check that manifest.json is at the top of the file` |
 | The mod has files under `Server/` or `Common/`, and its id isn't in `packs` | `The server loaded none of the mod's assets` | `Set "IncludesAssetPack": true in manifest.json` |
 | The mod has Java, its id isn't in `plugins`, and nothing else gave an error | `The plugin was never enabled` | `Run orbo boot --keep and read the log` |
-| `ready` is false | `The server stopped with code 9 before it was ready`, without `with code` when there is none, or with `run.timedOut`: `The server was not ready after 90 seconds` | null |
+| `ready` is false | `The server stopped with code 9 before it was ready`, without `with code` when there is none, or with `run.timedOut`: `The server was not ready after 90 seconds`, where the number is `run.limit` | null |
 
    With `expectReady: false`, `Asset validation FAILED` with no other error gives the same text as `Asset pack ... failed to load`. `--bare` prints no `INFO` lines, so such a log can't prove that the mod was there at all. Say that in a comment, and don't guess.
 8. A crash of another mod: when `ready` is false and no error belongs to the mod, look for `Failed to setup plugin`, `Failed to start` or `Failed to load` of another id, and add `Another mod stopped the server: Other:Library` as an error.
@@ -170,7 +171,7 @@ Samples are short logs **written by hand** in `orbo/tests/samples/logs/<name>.lo
 | `no-asset-pack` (clean log, no `Loaded pack`), `never-enabled` | the errors from step 7 |
 | `npc-role`, `loop`, `tick-crash`, `event-crash`, `task-crash`, `own-logger` (`SEVERE [Sample\|P]`) | 1 error each |
 | `trigger-type` | ok, 0 findings |
-| `killed` with `run.timedOut` | `not ready after 90 seconds` |
+| `killed` with `run.timedOut` | `not ready after 90 seconds`, from `run.limit` |
 | `other-mod` | `Another mod stopped the server` |
 | `deep-bad`, `deep-ok` with `expectReady: false` | 1 error; ok |
 | `windows` (paths with `C:\\Users\\sam\\...` and `\r\n`) | the same as `quiet-folder` |
@@ -335,7 +336,7 @@ tasks.withType<JavaCompile>().configureEach {
 ```
 
    Without the encoding, Windows can read Java files with its own code page. Put the same block into the spec in this branch, so both stay equal.
-4. **`.gitignore`**, one per line: `build/`, `.gradle/`, `.idea/`, `*.iml`, `.vscode/`, `run/`, `out/`, `.orbo/runs/`, `.orbo/mods/`, `.claude/settings.local.json`, `.env`, `.DS_Store`, `Thumbs.db`, `Assets.zip`, `HytaleServer.jar`. Not `*.jar`: the wrapper's jar must be committed. `.orbo/evidence/`, `.orbo/config.json` and `.claude/settings.json` are not listed, because the team shares them.
+4. **`.gitignore`**, one per line: `build/`, `.gradle/`, `.idea/`, `*.iml`, `.vscode/`, `run/`, `out/`, `.orbo/runs/`, `.orbo/mods/`, `.orbo/worlds/`, `.claude/settings.local.json`, `.env`, `.DS_Store`, `Thumbs.db`, `Assets.zip`, `HytaleServer.jar`. Not `*.jar`: the wrapper's jar must be committed. `.orbo/evidence/`, `.orbo/config.json` and `.claude/settings.json` are not listed, because the team shares them.
 5. **`CLAUDE.md`**, under 60 lines so the mod can add its own up to 100, with these headings and this content:
    - `# @@NAME@@`: one line, `A Hytale mod for @@ENGINE@@. Orbo checks it.`, then `<!-- One sentence: what does a player get? -->`.
    - `## Commands`: `orbo gate` (all checks for what changed), `orbo lint`, `orbo boot`, `orbo asset find <words>`, `orbo api <Class#member>`, each with four to eight words.
@@ -464,7 +465,7 @@ In `new.test.mjs`. Put a stand-in `gradle` on `PATH` (a small shell script, and 
 | --- | --- |
 | Story | As a modder, I want one file that I can hand out, checked for things that must never be in it, so that I don't publish Hytale's own files, a password or a mod that nobody can load |
 | Spec | The orbo command; Release; Legal and platform rules |
-| Needs | T102, T104, T107, T201, T210, T307 |
+| Needs | T102, T104, T107, T201, T210, T307, T220 |
 | Owns | `orbo/scripts/lib/pack.mjs`, `orbo/scripts/commands/pack.mjs`, `orbo/tests/pack.test.mjs` |
 | Edits | `orbo/scripts/lib/rules/manifest.mjs` (exports its range reader as `inRange`) |
 | Size | M |
@@ -761,6 +762,7 @@ In `evidence.test.mjs`, in temporary folders. Tests that need Git are left out, 
    - When gate 1 or 2 fails, both have run, and 3 and 4 become `skipped` with the note `gate 1 failed`. `needed` stays true. A boot takes 8 seconds and would report the same mistake in other words.
 6. **After the last gate** work out the fingerprint again. Different: `ok` is false, with the line `The files changed while the checks ran. Run it again`.
 7. **Gate 5 waits for a person.** Its checks are the `Client:` lines of the active spec (T310, `activeSpec`). Without any, one line per changed kind: `ui`: `Each changed screen opens, reads well and closes`; `model`, `image` and `common`: `The changed models and textures look right in the hand, on the ground and in the inventory`; `animation`: `Each changed animation plays and ends as it should`; `sound`: `Each changed sound plays at the right moment and loudness`. State `unchecked`, with the note `Waits for a person`.
+   - **A signature stays good for exactly the files it was given for.** When `latestGreen(mod)` has gate 5 signed for the same checks, gate 5 is `pass` with the same `signedBy` and `date`, and the note `Signed by Kim on 28 December 2026`. Without this, `--full` could never be green again after a signature.
 8. **`--only 1,3`** runs those, whatever changed. Gates that are needed and left out are `skipped` with `needed: true`, so the run can't be green. Another word than 1 to 5: `UsageError('--only takes gate numbers, such as --only 1,2')`.
 9. **What it prints:**
 
@@ -804,6 +806,7 @@ In `gate.test.mjs`, with stand-ins for server and Gradle.
 - One error in an item: exit 1, gate 3 is `skipped`, the older evidence stays.
 - No Hytale: gates 1 and 3 `unchecked`, exit 3, no evidence file. A changed `.png`: `WAIT`, exit 3, and the active spec's client checks are listed.
 - `--only 1`: `PART`, exit 0, `ok` false. `--only 9`: exit 2.
+- A signed run, then `--full` with no change: green, with the same name and date. After one changed `.png`: `WAIT` again.
 - `--sign` without a terminal: exit 2 and nothing is saved. The dialogue itself is a function that takes an `ask`, tested with `y`, `n` and a wrong key.
 - Files changed during the run, through a stand-in Gradle that edits one: not green. A rule that throws: `unchecked`, never `pass`.
 - `tools/list` has nine tools, and `gate` with exit 3 has `isError: false`.
@@ -845,7 +848,7 @@ activeSpec(mod)    // { spec, why: 'branch' | 'only one open' }, or { spec: null
 
    - Read `docs/specs/*.md`, not in subfolders, without `TEMPLATE.md` and `README.md`. `title` is the first `# ` line, else the file name.
    - `Owner:`, `Reviewer:`, `Tester:` and `Engine:` may share one line, as in the template. A value ends before the next of these words or at the line's end, without a last full stop. A value that is still the template's text (`who builds it`) is `null`.
-   - Checks are the list items `- [ ]` and `- [x]` below the heading `## Acceptance checks`, up to the next `## `. `Scenario:` and `Client:` at the start give the kind and are cut off. Capitals don't matter. An item whose text is only `...` doesn't count. Windows line ends are fine.
+   - Checks are the list items `- [ ]` and `- [x]` below the heading `## Acceptance checks`, up to the next `## `. `Scenario:` and `Client:` at the start give the kind and are cut off. Capitals don't matter. An item whose text is only `...` doesn't count, and neither does anything inside an HTML comment: the template keeps its examples there (T404). Windows line ends are fine.
    - `activeSpec`: the last part of the branch name, after `/`, equals the file name without `.md`, ignoring case and with `_` as `-`. Else the one spec that has an unticked check, when there is exactly one. Never guess between several.
    - A mod without that folder has no specs. That isn't an error, and adopted mods often look like that.
 3. **`additionalContext`**, one paragraph per line, only the ones that apply:
@@ -890,7 +893,7 @@ In `context.test.mjs`, running the real command with JSON on standard input.
 
 - A mod with one spec on a branch of that name: the paragraph, 3 open checks, the owner. The same without Git: `only one open`.
 - Two open specs and branch `main`: the question, and neither is called active.
-- The template's own text as a spec: no owner, no checks. `TEMPLATE.md` isn't listed.
+- The template's own text as a spec: no owner, no checks. The same with `<!-- - [ ] Client: The staff glows -->` below the heading. `TEMPLATE.md` isn't listed.
 - Each line for "Last check", with runs written by hand in `.orbo/runs/`.
 - A copy of the plugin with one skill stamped 0.8.2: named. A pin of 0.8.3 with stamps of 0.8.3: no line.
 - `startup`, then a change, then `compact`: the fingerprint is the first one. `resume` with `last` equal to `fingerprint`: new. `resume` with another `last`: kept. `fork`: new.
@@ -1066,12 +1069,12 @@ In `canary.test.mjs`, without Hytale:
 - For each of the ten rows of the spec's table "Fantasy content and the systems behind it" there is at least one file. The test reads the row names from the spec, so a new row there fails until the canary has it.
 - `loadMod` works in the folder, `lint` gives no error and no warning, and `unchecked` holds only reasons about the missing game and schemas.
 - Running `make-art.mjs` into a temporary folder gives the same pixels. Compare after inflating, because zlib versions differ.
-- Every asset file name starts with `Canary`.
+- Every asset's name starts with `Canary`. Left out are the names that Hytale fixes: `manifest.json`, the `.lang` files, and `instance.bson`, whose folder starts with it.
 
 ### Done when
 
 - [ ] `node --test orbo/tests/canary.test.mjs` passes
-- [ ] On real 0.8.3, with schemas: `orbo lint` in the canary gives no error, and the pull request explains each warning. With Gradle at hand, `orbo gate --full` passes. Without it, compile with `javac`, make the jar with `jar` and boot that
+- [ ] On real 0.8.3, with schemas: `orbo lint` in the canary gives no error, and the pull request explains each warning. Compile it with `javac`, make the jar with `jar`, and boot that with the options from [engine facts](engine-facts.md). The gates come with T313, which has a wrapper
 - [ ] `node check.mjs` passes, and `orbo terms orbo/tests/canary/mod` finds no copied file
 
 ### Watch out for
@@ -1154,7 +1157,7 @@ In `canary.test.mjs`, without Hytale:
    A break may also have `"hole": "<why>"` with all its gates `silent`. That is for a mistake nobody can catch yet. There is none at the start. When you find one, list it in the spec under "How sure each part is", so that nobody thinks Orbo checks it.
 5. **`orbo/tests/real/canary.mjs`** runs all of it. `node orbo/tests/real/canary.mjs [names...] [--no-gradle] [--keep]`:
    - First check for Hytale, engine, schemas and Gradle, with `SetupError` texts and exit 3.
-   - In a temporary folder with a space in its name: `orbo new "Canary Mod" --group OrboCanary --name Canary --prefix Canary --package orbo.canary --engine <the canary's pin>`. Delete its `src/`, and copy the canary over it.
+   - In a temporary folder with a space in its name: `orbo new "Canary Mod" --group OrboCanary --name Canary --prefix Canary --package orbo.canary --engine <the canary's pin>`. Delete its `src/`, and copy the canary over it. With `--no-gradle`, pass `--no-java` in place of `--package` and leave out the check for Gradle, because `orbo new` needs Gradle for anything with Java. The canary brings its own Java and manifest.
    - The healthy canary goes first, through `runGates(mod, { full: true })`: gates 1 to 3 must pass, 5 must wait for a person. Red here ends the script, since no break would prove anything.
    - Then each break: put the mod back, apply the edits, and call `lint`, `buildMod` and `bootMod` directly, only the gates named in `expect` and `silent`. All gates of one break run, also after a failure. Else an early gate would hide that a later one went blind.
    - `--no-gradle` compiles with `javac` and packs with `makeZip`, so gates 1 and 3 can run on a computer without Gradle. Gate 2 is then `not run`, and the script exits 3.
