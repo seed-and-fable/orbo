@@ -139,6 +139,7 @@ my-mod/
 ├── src/main/resources/Common/   # models, textures, icons, sounds, .ui files
 ├── src/test/java/               # unit tests on core
 ├── src/scenario/java/           # checks that run inside a test server
+├── .orbo/config.json           # prefix, folders and budget, when they differ from the defaults
 └── .orbo/evidence/              # results of each gate
 ```
 
@@ -173,7 +174,7 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-`compileOnly` keeps Hytale’s classes out of your jar. The version comes from `gradle.properties`, the same two lines that `orbo` reads. Use [Gradle 9.1 or later](https://docs.gradle.org/current/userguide/compatibility.html), the first to run on Java 25. This file built a small mod here against a stand-in engine; the JUnit part wasn’t run.
+`compileOnly` keeps Hytale’s classes out of your jar. The version comes from `gradle.properties`, the same two lines that `orbo` reads. `orbo new` creates the Gradle wrapper on your computer, because Orbo’s repository holds no jar files. Use [Gradle 9.1 or later](https://docs.gradle.org/current/userguide/compatibility.html), the first to run on Java 25. This file built a small mod here against a stand-in engine; the JUnit part wasn’t run.
 
 ### The orbo command
 
@@ -185,12 +186,14 @@ tasks.test { useJUnitPlatform() }
 | `orbo api <Class#member>` | Prints the real signature, “not found” or “could not check”. It asks the Java compiler and never opens method code |
 | `orbo asset find\|show\|refs` | Searches vanilla and mod assets, resolves `Parent` chains, lists what uses an asset |
 | `orbo terms` | Reports copied game files, bundled engine classes and decompilers in the mod or its jar |
+| `orbo new <folder>` | Creates a mod from the template, with your name, prefix and engine pin filled in |
+| `orbo adopt` | Reads an existing mod and reports its layout, licence, engine pin and contents. Changes nothing |
 | `orbo lint` | Checks JSON, references, models, animations, particles, language files and the manifest |
 | `orbo boot` | Starts the server in a clean folder, waits for ready, classifies the log, stops |
 | `orbo test` | Runs unit tests, then scenarios |
 | `orbo gate` | Runs every check the changed files need and writes the evidence file. `--baseline` records what already fails in an adopted mod |
 | `orbo bump <version>` | Compares two engine versions and lists what in the mod breaks |
-| `orbo pack` | Builds the release jar and checks what is inside it |
+| `orbo pack` | Builds the release jar, or a zip when the mod has no Java, and checks what is inside it |
 
 ### Setup and minimum versions
 
@@ -298,7 +301,7 @@ The main session does the engineering. An agent exists only where a separate con
     }],
     "Stop": [{
       "hooks": [{ "type": "command", "command": "node",
-        "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/orbo.mjs", "gate", "--stop-hook"], "timeout": 300 }]
+        "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/orbo.mjs", "gate", "--stop-hook"], "timeout": 30 }]
     }]
   }
 }
@@ -308,6 +311,7 @@ The main session does the engineering. An agent exists only where a separate con
 - On Windows, commands can also arrive through the `PowerShell` tool, so the guard matches that name too. The guard is a safety rail, not a sandbox.
 - Exit code 2 is the one that blocks. The script’s error text goes to Claude as the reason.
 - The `Stop` hook must check `stop_hook_active`, or a check that can’t pass would hold the session until Claude Code’s [eight-block limit](https://code.claude.com/docs/en/hooks).
+- The `Stop` hook runs no gate itself. It compares the mod’s files with the last green evidence and with how they stood when the session began, so a session that only talks is never held.
 - For long unattended builds, add `/goal` with the feature’s acceptance checks as the condition.
 
 A test version of these scripts blocked a 256-node model, a 900-particle spawner, broken JSON and a write into an engine source folder. It let valid files through.
@@ -316,7 +320,7 @@ A test version of these scripts blocked a 256-node model, a 900-particle spawner
 
 | Server | Default | Use | Watch out for |
 | --- | --- | --- | --- |
-| `orbo` (yours) | On | The `orbo` functions as tools | Keep it under ten tools |
+| `orbo` (yours) | On | The `orbo` functions as tools: seven now, plus `lint` and `gate` | Keep it under ten tools |
 | [Blockbench MCP](https://github.com/jasonjgardner/blockbench-mcp-plugin) desktop plugin, `localhost:3000/bb-mcp` | On | 147 tools, 12 of them for Hytale models | Deny its `risky_eval` tool |
 | Blockbench MCP headless mode | Off | Edits `.bbmodel` files without the app | No Hytale formats or export |
 | [hytale-prefab-mcp](https://github.com/willchil/hytale-prefab-mcp) | Off | Builds and renders structures from the server’s own blocks | Targets 0.8.3. Keep it local only |
@@ -450,11 +454,13 @@ Start from this table when a feature is requested. It shows how far JSON goes be
 3. **`start()`:** anything that needs to see another plugin’s registrations.
 4. **`shutdown()`:** cancel tasks and flush saved data.
 
-An exception in `setup()` or `start()` doesn’t stop the server. The plugin is marked failed and the game carries on without it, so the gate must read the log.
+On 0.8.3 an exception in `setup()` or `start()` stops the server with exit code 9. With `--ignore-broken-mods` the server carries on without the plugin and exits 0, as older versions did. The gate reads the log either way.
+
+A pack with no Java class must ship as a zip or a folder. As a jar without `Main`, the server tries to load it as a plugin, fails with a `NullPointerException` and stops.
 
 ### Threads and the entity store
 
-- Each world owns a thread. Touching its entities from any other thread fails, even to read. Hop across with `world.execute(...)`.
+- Each world owns a thread. Touching its entities from any other thread throws `Assert not in thread!`, even to read. Hop across with `world.execute(...)`.
 - Inside a system, changing a component’s data is safe. Adding or removing components or entities isn’t; send those through the `CommandBuffer`.
 - Never block a world thread on files, network or a future. Put heavy work in `getWorkScope()`.
 - Use `getTaskRegistry()` for timers. Pass the `World` as the executor when the task touches it.
@@ -504,10 +510,10 @@ getEntityStoreRegistry().registerSystem(new RitualRewardSystem());
 store.invoke(playerRef, new RitualCompletedEvent("Moon_Gate"));
 ```
 
-- An unregistered event type reaches nobody and logs nothing. `orbo lint` should match every `invoke` to a registration.
+- An unregistered event type reaches nobody and logs nothing. Confirmed on 0.8.3. `orbo lint` should match every `invoke` to a registration.
 - Extend the cancellable event type when listeners may veto the action.
 - Carry what a listener needs (ids, results), not your internal objects.
-- This pattern is assembled from guides checked on 0.5.9 to 0.6.8 and hasn’t been compiled here. Confirm it with `orbo api` before the first use.
+- This pattern was compiled and run on a real 0.8.3 server, with a creature as the target. Asking for `Player` instead is untested, because no player can join a headless test.
 
 ### Saved data
 
@@ -561,7 +567,7 @@ Each gate is cheaper than the next, so most mistakes die in the first two. `orbo
 
 | Gate | Tool | Fails when |
 | --- | --- | --- |
-| 1. Lint | `orbo lint`, using schemas generated by the pinned server | A key, reference, path case, limit or language key is wrong |
+| 1. Lint | `orbo lint`, using schemas generated by the pinned server | A type, reference, path case, limit or language key is wrong. An unknown key is a warning, as it is in the engine |
 | 2. Build and unit tests | Gradle and JUnit, Java 25 | Compile error, a call marked for removal, or a broken rule in `core` |
 | 3. Server boot | The real server in a clean folder | An asset fails validation or a plugin fails to start |
 | 4. Scenarios | A test-only plugin on a real server | An entity, item or event ends up in the wrong state |
@@ -570,35 +576,46 @@ Each gate is cheaper than the next, so most mistakes die in the first two. `orbo
 ### Headless server commands
 
 ```bash
-# generate asset schemas for the linter
-java -jar HytaleServer.jar --generate-schema --assets Assets.zip \
+# generate asset schemas for the linter: about 6 seconds, 132 files, 20 MB
+java -jar HytaleServer.jar --generate-asset-schema <folder> --assets Assets.zip \
   --bare --auth-mode offline --disable-sentry
 
-# let the engine validate the mod, then exit
-java -jar HytaleServer.jar --assets Assets.zip --mods build/libs \
-  --auth-mode offline --disable-sentry \
-  --bare --validate-assets --shutdown-after-validate
-
-# full boot, then stop
+# full boot, then stop: about 8 seconds
 java -jar HytaleServer.jar --assets Assets.zip --mods build/libs \
   --auth-mode offline --disable-sentry \
   --bind 127.0.0.1:0 --boot-command stop
+
+# deep validation of the mod and all of vanilla: about 50 seconds
+java -jar HytaleServer.jar --assets Assets.zip --mods build/libs \
+  --auth-mode offline --disable-sentry \
+  --bare --validate-assets --shutdown-after-validate
 ```
 
-- The options appear in the [0.8.3 API docs](https://docs.hytale.com/api/com/hypixel/hytale/server/core/Options.html). The spellings come from a [community script](https://github.com/NastaFour/hytale-ai-harness-modding/blob/main/scripts/hytale.ps1) written for 0.7.7. `orbo doctor` must confirm both against `--help`.
-- That script found that 0.7.7 crashes when `--bare` and `--boot-command` are used together. Keep them apart.
+All three ran on real 0.8.3 on macOS on 29 December 2026. The full measurements are in [engine facts](plan/engine-facts.md).
+
+- **Never trust the exit code alone.** A mod folder with broken assets boots, logs `failed to load` and exits 0. The same mod as a zip exits 6. The log decides.
+- **Schemas need `Assets.zip`.** Without it the server exits 7 and writes nothing, so a build server without Hytale can’t make them.
+- `orbo gate` uses the full boot. `orbo gate --full` adds the deep validation.
+- Keep `--bare` and `--boot-command` apart. A [community script](https://github.com/NastaFour/hytale-ai-harness-modding/blob/main/scripts/hytale.ps1) saw 0.7.7 crash on the pair, and nothing here needs both.
 - Always run in a new temporary folder, with a time limit.
+- The server sends start and stop telemetry to Hytale even with `--disable-sentry`. Setting `Enabled` to false for `TelemetryModule` in the server’s `config.json` didn’t stop it. `orbo boot` says so the first time it runs.
 
 ### Reading the boot log
 
+A line looks like `[2026/12/29 18:10:09   WARN] [AssetStore|Item] message`, wrapped in colour codes that must be stripped. Lines without that prefix belong to the entry above them.
+
 | Log text | Meaning |
 | --- | --- |
-| `Failed to setup plugin`, `Failed to start` | Fail. The server keeps running without the mod |
-| `Failed to validate asset!` | Read the level beneath it. Warnings use the same heading |
-| `Skipping pack at ...` naming a data folder | Harmless |
-| “Missing default assets” for something you never touched | A missing hard dependency stopped all packs from loading. Search earlier in the log |
+| `Failed to setup plugin <id>`, `Failed to start <id>` | Fail. The server stops with exit code 9 |
+| `Failed to load plugin <path>` | Fail. Often a content-only pack shipped as a jar |
+| `Asset pack <id> failed to load` | Fail, whatever the exit code. The reasons are earlier in the log |
+| `Failed to decode asset`, `Failed to find parent` | Fail. The asset is dropped, and so are its children |
+| `Failed to validate asset` | Read the lines beneath it. `FAIL:` is a failure and `WARNING:` is a warning, under the same heading |
+| `Unused key(s) in`, `has incorrect format! Expected:` | Warning. The asset still loads |
+| `targets server version range` | The mod’s `ServerVersion` doesn’t match. Warning on 0.8.3 |
+| `Hytale Server Booted!` | Ready. A boot without this line failed |
 
-These readings come from notes checked on 0.5.9. Re-check the wording on 0.8.3 when building `orbo boot`.
+A clean boot of vanilla alone logs hundreds of `WARN` lines and 14 `SEVERE` ones, so counting levels proves nothing. `orbo boot` judges only the entries that name the mod, its files or its assets.
 
 ### Example scenario
 
@@ -622,6 +639,8 @@ fun `frost bolt costs mana and leaves a bystander alone`() = scenario {
 ### Evidence
 
 `orbo gate` writes one JSON file per run: commit, engine version, gates run, commands, results and screenshots. Claude’s final message links to it. “Tests pass” without that file doesn’t count.
+
+Each run is kept in `.orbo/runs/`, which Git ignores. A green run also updates `.orbo/evidence/<branch>.json`, which is committed. A committed file can’t name its own commit, so evidence also holds a fingerprint of the mod’s files, and it counts only while that fingerprint matches. Paths in it are relative to the mod, so it holds no user names.
 
 ### How Orbo tests itself
 
@@ -680,7 +699,7 @@ One person can hold every role. Working alone, `mod-reviewer` is the second pair
 
 - **One branch per feature,** named after its spec. It merges when its gates pass, someone else has read it, and every acceptance box is ticked.
 - **Settings travel with the mod.** `gradle.properties` pins the Hytale and Orbo versions, and `.claude/settings.json` turns Orbo on. `orbo doctor` fails when a teammate’s versions differ.
-- **The build server runs gates 1 and 2** on every pull request, on Windows and macOS. Gates 3 to 5 need a Hytale install, so a person runs them. The evidence file names the commit, and evidence for an older commit doesn’t count.
+- **The build server runs gates 1 and 2** on every pull request, on Windows and macOS. Gates 3 to 5 need a Hytale install, so a person runs them. The evidence file carries a fingerprint of the mod’s files, and evidence for other contents doesn’t count. Without Hytale the build server can’t check schemas or vanilla names, so gate 1 lists those as “could not check” instead of passing them.
 - **One owner per art file.** Git can’t merge a `.bbmodel` or a texture. The spec’s Assets table names who holds each one, and a git setting stops silent merges.
 - **Fewer collisions.** Every asset name starts with the mod’s prefix, and language files stay sorted by key.
 - **Clean handovers.** At session start, Orbo shows the active spec, its owner, the last gate result and what is left to do.
@@ -725,7 +744,7 @@ a world saved by the last release.
 | 7 | Remaining skills, `bump-engine`, `release` | A trial move to a pre-release build lists the real breaks |
 | 8 | Evals and marketplace | The plugin beats a plain Claude session on the eval set |
 
-**Step 1 is built** as Orbo 0.3.0. It also includes the minimum-version checks, the `setup` and `engine-truth` skills, `orbo terms`, the guard and session-start hooks, and Orbo’s voice. Its 20 tests pass on Linux with Java 21 and 25 against a stand-in engine and a stand-in Blockbench. It hasn’t run on Windows, macOS or real Hytale yet. Running `orbo doctor` on your computer makes the “finished when” check.
+**Step 1 is built** as Orbo 0.3.0. It also includes the minimum-version checks, the `setup` and `engine-truth` skills, `orbo terms`, the guard and session-start hooks, and Orbo’s voice. Its 20 tests pass on Linux and macOS against a stand-in engine and a stand-in Blockbench. On macOS with real Hytale 0.8.3, the “finished when” check passes: `getTaskRegistry` is found and `SCHEDULED_EXECUTOR` isn’t. It hasn’t run on Windows yet. One command is broken on the real server: `orbo sync --schemas` uses an option that 0.8.3 doesn’t have. The stand-in accepted that option, which hid the bug.
 
 Build one real spell from start to finish at steps 4 to 6. It touches almost every part of the harness and shows what is missing.
 
@@ -775,29 +794,32 @@ This is a reading of the published terms, not legal advice.
 
 1. **What terms cover the sources jar on Maven?** The patch notes offer it for use in an IDE. No licence text was found for it. The harness works without it.
 2. **May an AI assistant read single vanilla asset files as a reference?** Community guides have modders open them, and the terms don’t say. `orbo asset show` assumes yes, shows one file at a time and saves nothing.
-3. **Where does 0.8.3 write its generated schemas, and do they match the shared-source layout?** The linter design depends on it.
-4. **Do the headless flags and log wording still match on 0.8.3?** They were last confirmed on 0.7.7 and 0.5.9.
-5. **Can the existing [asset linter](https://github.com/MnkyArts/hytale-asset-lsp) be reused?** It does most of what `orbo lint` needs and ships a Claude Code hook, but it is marked unlicensed. Ask the author, or write your own from the schemas.
+3. **Settled: where are the generated schemas, and are they good enough?** The server writes them to the folder you name: 131 schemas and an index that maps asset folders to schemas. They name every reference, parent type, file root and extension. Of 24,938 vanilla files, 134 don’t match their own schema, in about 30 repeated ways. `orbo lint` keeps those ways as a short list of known gaps.
+4. **Settled: do the headless flags and log wording match on 0.8.3?** Mostly. The corrected versions are in this spec.
+5. **Settled: is the existing [asset linter](https://github.com/MnkyArts/hytale-asset-lsp) needed?** No. The schemas hold enough, so Orbo writes its own and copies nothing.
 6. **May simulated players join your own test server?** Puppet stays off until Hypixel Studios answers.
 7. **How does Hytale 0.8.3 treat a saved item or block whose name no longer exists?** The rule about released names assumes it is lost. Test it with the canary mod.
+8. **Can a server’s telemetry be turned off for test runs?** Not with the module setting tried on 0.8.3. Ask Hypixel Studios.
+9. **How far can a test plugin act for a player who isn’t there?** It can spawn creatures, send events and read assets on 0.8.3. Casting a spell and spending mana without a player is untested.
 
 ### How sure each part is
 
 | Part | Confidence | Basis |
 | --- | --- | --- |
 | Plugin manifest, hooks, agents, skills | High | Official docs, plus a skeleton that passed strict validation |
-| The orbo lookups (step 1) | Medium | 20 tests on Linux with a stand-in engine; not yet run on Windows, macOS or real Hytale |
+| The orbo lookups (step 1) | High on macOS | 20 tests with a stand-in engine, plus real 0.8.3 on macOS; not yet run on Windows |
 | Model and animation formats | High | Exporter source code, checked against 17 public models and 8 animations |
 | Particle fields and limits | High | Official 0.8.3 reference |
 | Update 8 breaking changes | High | Official patch notes |
 | Build setup | High | The same setup as a public 0.8.3 mod. Built here against a stand-in engine |
-| Thread, event and saved-data rules | Medium | Community notes checked on 0.5.9 to 0.7.3 |
-| Headless commands and log wording | Medium | Community scripts for older versions |
-| Server scenarios | Low | A design only, nothing built yet |
+| Thread and event rules | High | Compiled and run on real 0.8.3 |
+| Saved-data rules | Medium | Community notes checked on 0.5.9 to 0.7.3 |
+| Headless commands and log wording | High on macOS | Measured on real 0.8.3 |
+| Server scenarios | Medium | A trial plugin spawned a creature, sent an event and stopped the server. Nothing is built yet |
 | Team workflow and adopting existing mods | Low | A design only, nothing built yet |
 | Quality of AI-made models | Unknown | Needs your eye on real output |
 
-No Hytale server or game client was available for this research, so nothing here has been tested in the game.
+The headless server was run on macOS. Nothing here has been seen in the game client or run on Windows.
 
 ### Sources
 
