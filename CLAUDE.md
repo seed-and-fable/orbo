@@ -3,7 +3,7 @@
 Orbo is a Claude Code plugin for making Hytale mods. This repository builds the plugin. It is not a mod.
 
 - Spec and build order: `docs/spec.md`. It is the master copy. Read the section you are working on first.
-- Plugin: `orbo/`. Plain Node 20+, no dependencies, plus one Java file and the scenario kit's Java templates in `orbo/templates/scenario/`. Keep it that way.
+- Plugin: `orbo/`. Plain Node 20+, no dependencies, plus one Java file and the Java templates in `orbo/templates/scenario/` (the scenario kit) and `orbo/templates/mod/` (new mods). Keep it that way.
 - Check everything: `node check.mjs`. Run it before saying anything is done.
 - One test file: `node --test orbo/tests/orbo.test.mjs`. It needs a JDK (21 or 25) and takes about 30 seconds.
 
